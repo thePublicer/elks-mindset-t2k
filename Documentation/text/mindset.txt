@@ -81,7 +81,7 @@ The PC compatible graphics modes (INT 10h modes 4 to 6) have not been tested.
 Nano-X
 ------
 
-Nano-X runs on the Mindset II, in 320x200 with 16 colours and the Mindset
+Nano-X runs on the Mindset II, in 320x200, 640x200 or 640x400, with the Mindset
 mouse. It doesn't fit in 256K. The port is in a separate repository, which
 buildext.sh gets and builds in extapps/. Its libraries come from the first
 "make all":
@@ -100,6 +100,16 @@ is not compressed on the floppy, as it takes 25 seconds more to decompress.
 
 The server uses the graphics chip (GCP) to fill areas, scroll and move windows.
 Text is still drawn by the CPU and takes most of the time in a terminal.
+
+The screen is 320x200 with 16 colours unless MODE says otherwise. Set it before
+the first program starts the server, or in /bootopts:
+
+	export MODE=640x200	# 4 colours: black, blue, light gray, white
+	export MODE=640x400	# black and white
+
+Both have room for a terminal of 80 columns, 640x200 with fewer lines. 640x400
+is interlaced and may flicker on a real monitor. To change the mode, click
+"quit" and start again.
 
 The mouse is expected in port B, for port A use "export MOUSE_PORT=a". On the
 emulator, port B is the default.
