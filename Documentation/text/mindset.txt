@@ -99,6 +99,8 @@ which takes about 15 seconds from a floppy and 5 from a hard disk. The server
 is not compressed on the floppy, as it takes 25 seconds more to decompress.
 
 The server uses the graphics chip (GCP) to fill areas, scroll and move windows.
+It works the chip and the palette directly, not through the graphics BIOS (INT
+EFh). Only the mode is set by the BIOS, which otherwise goes on drawing text.
 Text is still drawn by the CPU and takes most of the time in a terminal.
 
 The screen is 320x200 with 16 colours unless MODE says otherwise. Set it before
