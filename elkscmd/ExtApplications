@@ -18,6 +18,7 @@
 # see Make.install for more details.
 #   Tag         Description                                 Directory
 #   --------    -----------------------------------------   -----------
+#   :360n       Nano-X and some apps to fit on a 360k disk (compressed)
 #   :1232k      Set of apps to fit on PC-98 1232k disks
 #   :1232c      Extra apps to add to 1232k disks if CONFIG_APPS_COMPRESS set
 #   :1440k      Set of apps to fit on 1440k disks (and 1200k if compressed)
@@ -28,13 +29,13 @@
 # ------------- ----------------------------------------------------------
 #
 # ia16 builds
-microwindows/src/bin/nano-x                         :nanox  :1232c :1440k
+microwindows/src/bin/nano-x                         :nanox  :360n :1232c :1440k
 microwindows/src/bin/nxcalc                         :nanox  :1232c :1440k
-microwindows/src/bin/nxclock                        :nanox  :1232c :1440k
-microwindows/src/bin/nxmine                         :nanox  :1232c
-microwindows/src/bin/nxstart                        :nanox  :1232c :1440k
-microwindows/src/bin/nxterm                         :nanox  :1232c :1440k
-microwindows/src/bin/nxtetris                       :nanox  :1232c :1440k
+microwindows/src/bin/nxclock                        :nanox  :360n :1232c :1440k
+microwindows/src/bin/nxmine                         :nanox  :360n :1232c
+microwindows/src/bin/nxstart                        :nanox  :360n :1232c :1440k
+microwindows/src/bin/nxterm                         :nanox  :360n :1232c :1440k
+microwindows/src/bin/nxtetris                       :nanox  :360n :1232c :1440k
 microwindows/src/bin/tmterm                         :nanox              :2880k
 microwindows/src/bin/nxworld                        :nanox              :2880k
 microwindows/src/images/demos/nanox/nxworld.map ::lib/nxworld.map :nanox :2880k

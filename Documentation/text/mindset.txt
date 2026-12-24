@@ -78,6 +78,53 @@ its console is lost. Output on the other console waits. Saving the text takes
 
 The PC compatible graphics modes (INT 10h modes 4 to 6) have not been tested.
 
+Nano-X
+------
+
+Nano-X runs on the Mindset II, in 320x200 with 16 colours and the Mindset
+mouse. It doesn't fit in 256K. The port is in a separate repository, which
+buildext.sh gets and builds in extapps/. Its libraries come from the first
+"make all":
+
+	cp mindset-nanox.config .config
+	make kclean; make all
+	./buildext.sh microwindows_mindset
+	make image		# image/fd360.img, now with Nano-X
+
+Log in and type "nxclock &". The first program starts the server, nano-x,
+which takes about 15 seconds from a floppy and 5 from a hard disk. The server
+is not compressed on the floppy, as it takes 25 seconds more to decompress.
+
+The mouse is expected in port B, for port A use "export MOUSE_PORT=a". On the
+emulator, port B is the default.
+
+Hard disk
+---------
+
+The SASI hard disk module works through the BIOS, as /dev/hda. The Mindset II
+BIOS supports it, the M1001 needs the Hard Disk BIOS cartridge. Drive type 0,
+10M with 306 cylinders, 4 heads and 17 sectors, is the same for both. Other
+types and a second drive have not been tested.
+
+The BIOS keeps the last cylinder for its diagnostics and reports 305, don't
+use it in a partition.
+
+To install from the floppy (mindset.config) on an empty drive. This erases it:
+
+	fdisk /dev/hda		# n, 1, 0, 304, then b, 1, then w and q
+	mkfs /dev/hda1 10361
+	sys -M /dev/hda1	# takes about 5 minutes
+
+In 256K, type "exec sys -M /dev/hda1" instead. sys doesn't fit beside the login
+shell, and this ends with a new login prompt.
+
+Then restart without a floppy. Or make an image with all programs, and Nano-X
+if it is configured and built, for the emulator:
+
+	make -C image hd10mbr-mindset	# after "make all"
+	export MINDSET_ROM=../Mindset_MiSTer/secret/mindset2.rom
+	IMAGE= ./mindset.sh --hd image/hd10mbr-mindset.img --hd-type 0
+
 Memory
 ------
 
@@ -100,5 +147,5 @@ makes the floppy faster. In /bootopts, for example:
 Not supported
 -------------
 
-Networking, sound other than the bell, mouse and joystick, and genlock.
-Hard disks have not been tested.
+Networking, sound other than the bell, joystick, and genlock. The mouse works
+in Nano-X only.

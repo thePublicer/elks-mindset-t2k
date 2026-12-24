@@ -24,6 +24,7 @@
 #   :192k       Additional apps to fit on 192k rom image
 #   :360k       Minimal set of apps to fit on 360k disks
 #   :360c       Extra apps to add to 360k disks if CONFIG_APPS_COMPRESS set
+#   :360n       Set of apps for a 360k disk with Nano-X, see ExtApplications
 #   :720k       Set of apps to fit on 720k disks
 #   :1200k      Set of apps to fit on 1200k disks
 #   :1200c      Extra apps to add to 1200k disks if CONFIG_APPS_COMPRESS set
@@ -73,30 +74,30 @@ file_utils/chgrp                :be-fileutil            :1200k
 file_utils/chmod                :be-fileutil    :360k
 file_utils/chown                :be-fileutil            :1200k
 file_utils/cmp                  :be-fileutil            :1200k
-file_utils/cp                   :be-fileutil    :360k
+file_utils/cp                   :be-fileutil    :360k  :360n
 file_utils/dd                   :be-fileutil    :360k
 file_utils/md5sum               :fileutil                               :1440c
-file_utils/mkdir                :fileutil       :360k
+file_utils/mkdir                :fileutil       :360k  :360n
 file_utils/mknod                :fileutil       :360k
 #file_utils/mkfifo              :fileutil               :1200k
-file_utils/more                 :fileutil       :360k
+file_utils/more                 :fileutil       :360k  :360n
 file_utils/mv                   :fileutil       :360k
 file_utils/ln                   :fileutil           :720k
-file_utils/ls                   :fileutil       :360k           :128k       :nocomp
-file_utils/rm                   :fileutil       :360k
+file_utils/ls                   :fileutil       :360k           :128k       :nocomp  :360n
+file_utils/rm                   :fileutil       :360k  :360n
 file_utils/rmdir                :fileutil       :360k
 file_utils/split                :fileutil                 :1200c    :1440c
 file_utils/sync                 :fileutil       :360k
 file_utils/touch                :fileutil           :720k
 sys_utils/chmem                 :sysutil            :720k
-sys_utils/kill                  :sysutil              :720k
+sys_utils/kill                  :sysutil              :720k  :360n
 sys_utils/sudo                  :sysutil              :720k
 sys_utils/logout                :sysutil              :720k
-sys_utils/ps            :sash   :sysutil        :360k           :128k       :nocomp
+sys_utils/ps            :sash   :sysutil        :360k           :128k       :nocomp  :360n
 sys_utils/ps :::uptime          :sysutil                        :128k   :1440k
 sys_utils/makeboot              :sysutil        :360k
 sys_utils/man                   :sysutil                                :1440k
-sys_utils/meminfo       :sash   :sysutil        :360k           :128k
+sys_utils/meminfo       :sash   :sysutil        :360k           :128k  :360n
 sys_utils/mouse                 :sysutil                 :1200c     :1440k
 sys_utils/passwd                :sysutil                :1200k
 #sys_utils/shutdown :::reboot    :sysutil            :720k       :128k

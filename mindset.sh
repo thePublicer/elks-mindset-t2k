@@ -9,20 +9,20 @@
 # Environment:
 #   MINDSET      emulator binary
 #   MINDSET_ROM  system ROM, boot.rom (M1001) or mindset2.rom (Mindset II)
-#   IMAGE        floppy image
+#   IMAGE        floppy image, empty for none (to start from a hard disk)
 #
 # Writes to the floppy are lost on exit unless --save-disks is given.
 
 TOPDIR="$(cd "$(dirname "$0")" && pwd)"
 MINDSET="${MINDSET:-$TOPDIR/../Mindset_Rust/target/release/mindset}"
 MINDSET_ROM="${MINDSET_ROM:-$TOPDIR/../Mindset_MiSTer/secret/boot.rom}"
-IMAGE="${IMAGE:-$TOPDIR/image/fd360.img}"
+IMAGE="${IMAGE-$TOPDIR/image/fd360.img}"
 
-for f in "$MINDSET" "$MINDSET_ROM" "$IMAGE"; do
+for f in "$MINDSET" "$MINDSET_ROM" ${IMAGE:+"$IMAGE"}; do
 	if [ ! -f "$f" ]; then
 		echo "$0: $f not found, see the environment variables in this script" >&2
 		exit 1
 	fi
 done
 
-exec "$MINDSET" --bios "$MINDSET_ROM" --floppy-a "$IMAGE" "$@"
+exec "$MINDSET" --bios "$MINDSET_ROM" ${IMAGE:+--floppy-a "$IMAGE"} "$@"

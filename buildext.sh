@@ -12,6 +12,7 @@
 #       Name            Compiler        Desc
 #       microwindows    ia16-elf-gcc    Nano-X Graphical Windowing Environment
 #       microwindows_pc98 ia16-elf-gcc  Nano-X Graphical Windowing Environment for PC-98
+#       microwindows_mindset ia16-elf-gcc Nano-X Graphical Windowing Environment for Mindset
 #       dcc             ia6-elf-gcc     DCC self-compiling C compiler for ELKS
 #       dflat           ia16-elf-gcc    D-Flat TUI memopad/library
 #       elkirc          ia16-elf-gcc    IRC for ELKS
@@ -163,6 +164,20 @@ microwindows_pc98()
     make -f Makefile.elks clean
     CONFIG_ARCH_PC98=y make -f Makefile.elks
     echo "Nano-X for PC-98 build complete"
+}
+
+microwindows_mindset()
+{
+    echo "Building Nano-X for Mindset..."
+    mkdir -p $TOPDIR/extapps
+    cd $TOPDIR/extapps
+    if [ ! -d microwindows ] ; then
+        git clone -b mindset-port https://github.com/thePublicer/microwindows-mindset.git microwindows
+    fi
+    cd microwindows/src
+    make -f Makefile.elks clean
+    CONFIG_HW_MINDSET=y make -f Makefile.elks
+    echo "Nano-X for Mindset build complete"
 }
 
 dcc()

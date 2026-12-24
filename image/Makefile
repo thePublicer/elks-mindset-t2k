@@ -215,6 +215,26 @@ hd32mbr-fat: hd32-fat
 	dd if=/dev/zero bs=512 count=63 | cat - hd32-fat.img > hd32mbr-fat.img
 	setboot hd32mbr-fat.img -P63,16,63 -Sf $(HD_MBR_BOOT)
 
+# Mindset 10M SASI drive, 306 cylinders, 4 heads, 17 sectors (drive type 0)
+# The partition leaves the last cylinder free, the BIOS keeps it for diagnostics
+hd10mbr-mindset:
+	echo CONFIG_APPS_HD=y   	> Config
+	echo CONFIG_IMG_HD=y		>> Config
+	echo CONFIG_IMG_BLOCKS=10361 >> Config
+	echo CONFIG_IMG_SECT=17		>> Config
+	echo CONFIG_IMG_HEAD=4		>> Config
+	echo CONFIG_IMG_CYL=305		>> Config
+	echo CONFIG_IMG_MINIX=y		>> Config
+	echo CONFIG_IMG_DEV=y		>> Config
+	echo CONFIG_IMG_BOOT=y		>> Config
+	sed -n -e '/CONFIG_TIME_/p'	>> Config < $(TOPDIR)/.config
+	$(MAKE) -f Make.image "CONFIG=$(TOPDIR)/image/Config" NAME=hd10-mindset
+	rm Config
+	dd if=/dev/zero bs=512 count=17 | cat - hd10-mindset.img > hd10mbr-mindset.img
+	dd if=/dev/zero bs=512 count=69 >> hd10mbr-mindset.img
+	rm hd10-mindset.img
+	setboot hd10mbr-mindset.img -P17,4,305 -Sm $(HD_MBR_BOOT)
+
 # Clean target
 
 clean:

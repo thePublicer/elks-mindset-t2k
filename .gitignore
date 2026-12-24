@@ -29,3 +29,8 @@ target
 #
 
 !.gitignore
+
+#
+# External applications, see buildext.sh
+#
+/extapps
