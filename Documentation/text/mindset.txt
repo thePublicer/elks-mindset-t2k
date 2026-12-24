@@ -98,6 +98,9 @@ as the shell would read it too. The first program starts the server, nano-x,
 which takes about 15 seconds from a floppy and 5 from a hard disk. The server
 is not compressed on the floppy, as it takes 25 seconds more to decompress.
 
+The server uses the graphics chip (GCP) to fill areas, scroll and move windows.
+Text is still drawn by the CPU and takes most of the time in a terminal.
+
 The mouse is expected in port B, for port A use "export MOUSE_PORT=a". On the
 emulator, port B is the default.
 
