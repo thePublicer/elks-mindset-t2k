@@ -432,7 +432,10 @@ static void setfmt(struct stack *pstack, int flags)
         }
         maxlen += 2;
         maxlen2 = flags & LSF_INODE? maxlen + 6: maxlen;
-        cols = (COLS - 1) / maxlen2;
+        char *p = getenv("COLUMNS");    /* set by nxterm on small screens */
+        cols = p ? atoi(p) : 0;
+        if (cols <= 0) cols = COLS;
+        cols = (cols - 1) / maxlen2;
         sprintf (fmt, "%%-%d.%ds", maxlen, maxlen);
     }
 }
