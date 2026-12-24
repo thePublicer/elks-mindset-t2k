@@ -101,7 +101,7 @@
 
 #ifdef CONFIG_HW_MINDSET                        /* 80186 using Peripheral Control Block */
 /* Mindset M1001 and Mindset II (M1500), boots from floppy through a PC-like BIOS */
-#define MAX_SERIAL              1               /* slot 1 INS8250 module, no driver yet */
+#define MAX_SERIAL              1               /* RS-232 module, serial-mindset.c */
 #define SETUP_VID_COLS          setupb(7)       /* BIOS video # columns */
 #define SETUP_VID_LINES         25              /* video # lines */
 #define SETUP_CPU_TYPE          CPU_80186       /* processor type */

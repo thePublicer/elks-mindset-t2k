@@ -41,6 +41,24 @@ Floppy		No "get drive parameters" call, both drives are taken as 360K.
 Clock		Battery backed clock through INT EEh, AH=0Ch to 0Fh. clock(8)
 		uses it, "clock -w" sets it.
 
+RS-232 module
+-------------
+
+/dev/ttyS0 is the RS-232 module (serial-mindset.c), if the BIOS found one at
+power on. Speeds up to 19200 baud work, the UART's clock doesn't allow faster
+ones. 4800, 9600 and 19200 are really 2.3% slower, as with the BIOS.
+
+The UART has no FIFO and the machine is often slower than the line, so RTS is
+dropped while the 1K input queue is nearly full. Use RTS/CTS handshaking on the
+other end for anything longer than typing. CTS is not checked when sending.
+
+For a login on the serial line as well as the screen, uncomment "3" in
+/bootopts. "console=ttyS0,9600" there sends the kernel messages to it.
+
+On the emulator, this connects ttyS0 to TCP port 2323:
+
+	./mindset.sh --rs232 tcp:2323
+
 Memory
 ------
 
@@ -52,7 +70,7 @@ Even so, in 256K:
 
 	- edit and fsck don't fit
 	- pipes work between small programs (cat, grep, more, date) but not
-	  always with ls: "ls /bin | grep m" fails
+	  always with ls: "ls /bin | grep m" can run out of memory
 
 On a 512K machine all of these work. It can also use more buffers, which
 makes the floppy faster. In /bootopts, for example:
@@ -62,5 +80,5 @@ makes the floppy faster. In /bootopts, for example:
 Not supported
 -------------
 
-RS-232 modules, networking, sound other than the bell, and the Mindset's own
+Networking, sound other than the bell, and the Mindset's own
 graphics modes. Hard disks have not been tested.

@@ -93,6 +93,9 @@
 #define TIMER_CMDS_PORT 0x43
 #define TIMER2_PORT     0x42
 #define SPEAKER_PORT    0x61
+
+/* RS-232 module, serial-mindset.c, I/O address from BIOS */
+#define COM1_IRQ        4               /* logical, is INT0 */
 #endif
 #endif
 

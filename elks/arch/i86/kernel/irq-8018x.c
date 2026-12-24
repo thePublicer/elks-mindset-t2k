@@ -63,6 +63,8 @@ struct irq_logical_map {
     /* BIOS priority, above the vertical blank and scanline interrupts so that
      * no ticks are lost. _irqit doesn't reschedule in the middle of those. */
     { TIMER_IRQ, 0x4, PCB_TCUCON, CPU_VEC_TIMER0 },
+    /* RS-232 module shares INT0 with the BIOS, zero register = leave it enabled */
+    { COM1_IRQ, 0x3, 0, CPU_VEC_INT0 },
 #endif
 
 #ifdef CONFIG_HW_80188_EB
