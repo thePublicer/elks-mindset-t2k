@@ -181,6 +181,10 @@ ifndef CONFIG_SYS_NO_BININIT
 	TAGS += :init|
 endif
 
+ifdef CONFIG_HW_MINDSET
+	TAGS += :mindset|
+endif
+
 TAGS += :end
 
 ###############################################################################

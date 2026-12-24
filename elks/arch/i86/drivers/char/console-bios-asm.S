@@ -1,5 +1,7 @@
 // API to BIOS for BIOS Console
 //
+#include <linuxmt/config.h>
+
 	.arch	i8086, nojumps
 	.code16
 	.text
@@ -21,6 +23,33 @@ bios_setpage:
 	int    $0x10
 	pop    %bp
 	ret
+
+#ifdef CONFIG_HW_MINDSET
+// void bios_textmode (void)
+// leave the graphics mode of a program
+
+	.global bios_textmode
+bios_textmode:
+	push   %si
+	push   %di
+	push   %bp
+	push   %es
+	xor    %bx,%bx
+	mov    %bx,%es
+	mov    $0x1600,%ax	// wait for GCP, no collision/clip/done routine
+	int    $0xEF
+	xor    %bx,%bx
+	mov    %bx,%es
+	mov    $0x0F00,%ax	// no display interrupt routine
+	int    $0xEF
+	mov    $0x0003,%ax	// 80x25 text
+	int    $0x10
+	pop    %es
+	pop    %bp
+	pop    %di
+	pop    %si
+	ret
+#endif
 
 // void bios_setcursor (byte_t x, byte_t y, byte_t page)
 // compiler pushes byte as word

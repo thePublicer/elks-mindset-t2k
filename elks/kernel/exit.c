@@ -134,6 +134,10 @@ void do_exit(int status)
     audio_seq_exit(current->pid);
 #endif
 
+#if defined(CONFIG_HW_MINDSET) && defined(CONFIG_CONSOLE_BIOS)
+    console_exit(current->pid);     /* leave graphics mode */
+#endif
+
     /* release process group and TTY*/
     current->pgrp = 0;
     current->tty = 0;

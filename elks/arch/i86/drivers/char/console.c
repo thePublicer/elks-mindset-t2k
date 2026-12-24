@@ -383,6 +383,9 @@ static int Console_ioctl(struct tty *tty, int cmd, char *arg)
                  */
             }
 #endif
+#ifdef CONFIG_HW_MINDSET
+            graph_acquire();
+#endif
             glock = C;
             spin_graph = 1;     /* disk wheel would write into graphics screen */
             return 0;
@@ -421,6 +424,9 @@ static int Console_ioctl(struct tty *tty, int cmd, char *arg)
             if (!UseRambuf)
                 SetDisplayPage(Visible[C->display]);
 #else
+#ifdef CONFIG_HW_MINDSET
+            graph_release();
+#endif
             wake_up(&glock_wait);   /* allow text mode output again */
 #endif
             glock = NULL;

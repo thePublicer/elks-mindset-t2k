@@ -47,6 +47,9 @@ IA16DIRS =       \
 ifeq ($(CONFIG_ARCH_8018X), y)
 IA16DIRS += romprg
 endif
+ifeq ($(CONFIG_HW_MINDSET), y)
+IA16DIRS += mindset
+endif
 ifeq ($(CONFIG_ARCH_NECV25), y)
 IA16DIRS += romprg
 endif

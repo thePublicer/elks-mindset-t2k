@@ -42,4 +42,8 @@ void audio_seq_exit(pid_t pid);
 
 #endif
 
+#ifdef __KERNEL__
+void console_exit(pid_t pid);    /* CONFIG_HW_MINDSET only */
+#endif
+
 #endif

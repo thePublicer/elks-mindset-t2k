@@ -74,6 +74,10 @@ static void PositionCursor(Console * C)
 {
     int x, y, p;
 
+#ifdef CONFIG_HW_MINDSET
+    if (glock)                  /* BIOS is in graphics mode */
+        return;
+#endif
     x = C->cx;
     y = C->cy;
     p = C->pageno;
@@ -134,8 +138,68 @@ static void ScrollDown(Console * C, int y)
     scroll(C, -1, 0, y, C->Width - 1, C->Height - 1);
 }
 
+#ifdef CONFIG_HW_MINDSET
+/*
+ * Mindset graphics modes. A program locks the console with DCGET_GRAPH, then
+ * sets the mode and draws by calling BIOS INT EFh itself. All modes use the
+ * memory of the text pages, so these are saved here. DCREL_GRAPH or the exit
+ * of the program sets text mode again and restores the pages.
+ */
+#define TEXT_SEG        0xB800
+#define TEXT_PAGESZ     0x1000  /* offset between text pages */
+
+static segment_s *save_page[MAX_CONSOLES];
+static pid_t glock_pid;         /* process holding glock */
+
+static void graph_acquire(void)
+{
+    int i;
+    int words = Con[0].Width * Con[0].Height;
+
+    for (i = 0; i < NumConsoles; i++) {
+        /* without memory for it the page is blank afterwards */
+        save_page[i] = seg_alloc((words * 2 + 15) >> 4, SEG_FLAG_VIDBUF);
+        if (save_page[i])
+            fmemcpyw(0, save_page[i]->base, (void *)(i * TEXT_PAGESZ), TEXT_SEG, words);
+    }
+    glock_pid = current->pid;
+}
+
+static void graph_release(void)
+{
+    int i;
+    int words = Con[0].Width * Con[0].Height;
+
+    bios_textmode();
+    for (i = 0; i < NumConsoles; i++) {
+        if (save_page[i]) {
+            fmemcpyw((void *)(i * TEXT_PAGESZ), TEXT_SEG, 0, save_page[i]->base, words);
+            seg_free(save_page[i]);
+            save_page[i] = NULL;
+        }
+    }
+    bios_setpage(Visible[0]->pageno);
+    glock = NULL;
+    glock_pid = 0;
+    kraw = 0;
+    PositionCursor(Visible[0]);
+}
+#endif
+
 /* shared console routines*/
 #include "console.c"
+
+#ifdef CONFIG_HW_MINDSET
+/* called on process exit, a killed program can't release the console itself */
+void console_exit(pid_t pid)
+{
+    if (glock && glock_pid == pid) {
+        graph_release();
+        wake_up(&glock_wait);
+        spin_graph = 0;
+    }
+}
+#endif
 
 /* This also tells the keyboard driver which tty to direct it's output to...
  * CAUTION: It *WILL* break if the console driver doesn't get tty0-X.

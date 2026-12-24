@@ -59,6 +59,25 @@ On the emulator, this connects ttyS0 to TCP port 2323:
 
 	./mindset.sh --rs232 tcp:2323
 
+Graphics
+--------
+
+Programs can use the Mindset's own graphics modes, up to 320x200 in 16 colours
+or 640x400 in 2, through the graphics BIOS (INT EFh). Try "mgdemo", "mgdemo 2"
+or "mgdemo -a". elkscmd/mindset has the demo and the library it uses, mglib.h
+describes the calls.
+
+A program locks the console with ioctl(0, DCGET_GRAPH), sets a mode and draws
+by calling the BIOS itself, and ends with ioctl(0, DCREL_GRAPH). The kernel
+then sets text mode again and restores the text. It also does so when the
+program exits or is killed without the second call (console-bios.c).
+
+While a program has the lock, F1 and F2 don't work and the text it writes to
+its console is lost. Output on the other console waits. Saving the text takes
+8K of memory. If there is not enough, the screen is blank afterwards.
+
+The PC compatible graphics modes (INT 10h modes 4 to 6) have not been tested.
+
 Memory
 ------
 
@@ -69,6 +88,7 @@ reason, and a program that asks for the maximum heap gets what is available.
 Even so, in 256K:
 
 	- edit and fsck don't fit
+	- mgdemo doesn't fit while someone is logged in on both consoles
 	- pipes work between small programs (cat, grep, more, date) but not
 	  always with ls: "ls /bin | grep m" can run out of memory
 
@@ -80,5 +100,5 @@ makes the floppy faster. In /bootopts, for example:
 Not supported
 -------------
 
-Networking, sound other than the bell, and the Mindset's own
-graphics modes. Hard disks have not been tested.
+Networking, sound other than the bell, mouse and joystick, and genlock.
+Hard disks have not been tested.
