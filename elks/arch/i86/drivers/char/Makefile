@@ -79,6 +79,17 @@ ifdef CONFIG_HW_PHILIPS_YES
   OBJS += crtc-6845.o                         # CONFIG_CONSOLE_DUAL
 endif
 
+ifdef CONFIG_HW_MINDSET
+  ifdef CONFIG_CONSOLE_BIOS
+    OBJS += console-bios.o console-bios-asm.o
+  endif
+  ifdef CONFIG_CONSOLE_HEADLESS
+    OBJS += console-headless.o
+  endif
+  OBJS += kbd-poll.o conio-bios.o             # no scancode keyboard
+  OBJS += bell-8254.o                         # speaker ports emulated by BIOS
+endif
+
 ifdef CONFIG_ARCH_PC98
   ifdef CONFIG_CONSOLE_DIRECT
     OBJS += console-direct.o

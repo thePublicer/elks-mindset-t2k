@@ -464,6 +464,15 @@ static int FARPROC execve_aout(struct inode *inode, struct file *filp,
     retval = -ENOMEM;
     debug_reloc("EXEC: allocating %04x paras (%04x bytes) for data segment\n", paras, len);
     seg_data = seg_alloc (paras, SEG_FLAG_DSEG);
+#ifdef CONFIG_HW_MINDSET
+    /* 256K systems may not have 64K free: max heap means the most available.
+     * No overflow, min_len + stack + slen fit in len when it was calculated. */
+    while (!seg_data && heap >= 0xFFF0 &&
+           len - min_len - stack - slen >= INIT_HEAP + 1024) {
+        len -= 1024;
+        seg_data = seg_alloc (len >> 4, SEG_FLAG_DSEG);
+    }
+#endif
     if (!seg_data) goto error_exec4;
     debug("EXEC: Malloc succeeded - cs=%x ds=%x\n", seg_code->base, seg_data->base);
 

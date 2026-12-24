@@ -1,0 +1,66 @@
+ELKS on the Mindset
+===================
+
+ELKS runs on the 1984 Mindset (M1001, 256K, BIOS 1.07) and the Mindset II
+(M1500, 512K, BIOS 2.10) from a 360K floppy. One image boots on both. It has
+been tested on the Mindset_Rust emulator only, not on a real machine.
+
+Building
+--------
+
+	. ./env.sh
+	cp mindset.config .config
+	make kclean		# after any change of configuration
+	make all		# creates image/fd360.img
+
+	./mindset.sh		# runs it on the emulator, see comments in the script
+
+Log in as root, there is no password.
+
+How it works
+------------
+
+The configuration is CONFIG_ARCH_8018X with CONFIG_HW_MINDSET. The BIOS is
+close to a PC's (INT 10h, 11h, 12h, 13h, 16h, 1Ah, 1Eh, data area at 40h) and
+does all console, keyboard and disk I/O. The rest is not PC compatible:
+
+Timer		Timer 0 interrupts on type 8. The kernel runs it at 100 Hz and
+		calls the BIOS handler at its original 18.2 Hz, which keeps
+		BIOS time correct (timer-mindset.c, irqtab.S). Timer 2 paces
+		the DRAM refresh and must not be changed. Types 18 and 19
+		(Timers 1 and 2) are the BIOS's INT 12h and 13h.
+Interrupts	The PCB interrupt controller stays as the BIOS set it up:
+		INT0 floppy and I/O trap, INT1 vertical blank, INT2 scan line,
+		INT3 keyboard and graphics, DMA 0 refresh. The vertical blank
+		handler can take over 20 ms, so the timer has priority over it
+		and _irqit doesn't reschedule while a BIOS handler is active.
+Video		Mode 3, 80x25. There are only two text pages, so two consoles,
+		switched with F1 and F2.
+Floppy		No "get drive parameters" call, both drives are taken as 360K.
+		Reads don't wait for the motor, so the first one is retried.
+Clock		Battery backed clock through INT EEh, AH=0Ch to 0Fh. clock(8)
+		uses it, "clock -w" sets it.
+
+Memory
+------
+
+A 256K machine has about 65K free at the shell prompt. limits.h, config.h,
+mindset.config, ash and ls have smaller sizes than on other systems for this
+reason, and a program that asks for the maximum heap gets what is available.
+
+Even so, in 256K:
+
+	- edit and fsck don't fit
+	- pipes work between small programs (cat, grep, more, date) but not
+	  always with ls: "ls /bin | grep m" fails
+
+On a 512K machine all of these work. It can also use more buffers, which
+makes the floppy faster. In /bootopts, for example:
+
+	task=16 buf=64 cache=8 file=64 inode=96 heap=44000
+
+Not supported
+-------------
+
+RS-232 modules, networking, sound other than the bell, and the Mindset's own
+graphics modes. Hard disks have not been tested.

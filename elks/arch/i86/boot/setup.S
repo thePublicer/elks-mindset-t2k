@@ -1367,6 +1367,54 @@ enable_a20_gate:
 	ret
 #endif
 
+#ifdef CONFIG_HW_MINDSET
+// The Mindset has a PC-compatible INT 10h/12h BIOS.
+
+// Return total memory in Kbytes
+arch_get_mem:
+	int $0x12				// AX in KB
+	ret
+
+// Set INITSEG values
+arch_set_initseg:
+	mov	$0x0f,%ah			// get video state
+	int	$0x10
+	cmp	$80,%ah				// BIOS starts in 40 columns when set up for a TV
+	jz	1f
+	mov	$0x0003,%ax			// 80x25 text
+	int	$0x10
+	mov	$0x0f,%ah
+	int	$0x10
+1:	mov	%ah,7				// ah = video columns
+
+	mov	$INITSEG,%ax
+	mov	%ax,%ds
+	call	arch_get_mem	// save base memory size
+	mov	%ax,mem_kbytes
+	ret						// no INT 15h AH=88h
+
+// Write AL to console, save all other registers
+putc:	push %ax
+	push %bx
+	push %cx
+	push %dx
+	push %bp
+	mov	$0x0E,%ah			// teletype output
+	mov	$0x0007,%bx			// page 0, attribute 7
+	int	$0x10
+	pop %bp
+	pop %dx
+	pop %cx
+	pop %bx
+	pop %ax
+	ret
+
+// 20-bit address bus; AX=0 means "cannot enable".
+enable_a20_gate:
+	xor %ax,%ax
+	ret
+#endif
+
 #ifdef CONFIG_HW_80188_EB
 
 // Return total memory in Kbytes

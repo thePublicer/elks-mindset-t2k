@@ -18,7 +18,7 @@
 #include <arch/io.h>
 #include <arch/irq.h>
 
-#ifdef CONFIG_HW_PHILIPS_YES
+#if defined(CONFIG_HW_PHILIPS_YES) || defined(CONFIG_HW_MINDSET)
 #include <arch/80186.h>         /* classic 80186/80188 PCB */
 #endif
 
@@ -36,6 +36,12 @@ void initialize_irq(void)
     /* leave the ROM's setup alone: its INT 13h waits on the INT2 floppy ISR */
 #endif
 
+#ifdef CONFIG_HW_MINDSET
+    /* leave the ROM's setup alone: INT0 is floppy and I/O trap, INT1 vertical
+     * blank (cursor, floppy motor), INT2 scanline, INT3 keyboard and graphics,
+     * DMA0 refreshes the DRAM */
+#endif
+
 #ifdef CONFIG_HW_80188_EB
     /* Mask all interrupt sources on the IMASK register */
     outw(0xfd, PCB_IMASK);
@@ -51,6 +57,12 @@ struct irq_logical_map {
 #ifdef CONFIG_HW_PHILIPS_YES
     /* ROM runs Timer0 on vector 8; zero register = don't touch the PIC */
     { TIMER_IRQ, 0x7, 0, CPU_VEC_TIMER0 },
+#endif
+
+#ifdef CONFIG_HW_MINDSET
+    /* BIOS priority, above the vertical blank and scanline interrupts so that
+     * no ticks are lost. _irqit doesn't reschedule in the middle of those. */
+    { TIMER_IRQ, 0x4, PCB_TCUCON, CPU_VEC_TIMER0 },
 #endif
 
 #ifdef CONFIG_HW_80188_EB

@@ -55,6 +55,9 @@ OBJS += irq-8018x.o
 ifeq ($(CONFIG_HW_PHILIPS_YES), y)
 OBJS += timer-philips-yes.o reset-ibm.o
 endif
+ifeq ($(CONFIG_HW_MINDSET), y)
+OBJS += timer-mindset.o reset-ibm.o
+endif
 ifeq ($(CONFIG_HW_80188_EB), y)
 OBJS += timer-8018x.o reset-stubs.o
 endif

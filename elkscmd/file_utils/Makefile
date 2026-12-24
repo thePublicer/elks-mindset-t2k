@@ -13,6 +13,12 @@ PRGS = ln ls mkdir mkfifo mknod more mv rm rmdir sync touch \
 
 all: $(PRGS)
 
+ifdef CONFIG_HW_MINDSET
+LS_HEAP = 8192
+else
+LS_HEAP = 20480
+endif
+
 cat: cat.o
 	$(LD) $(LDFLAGS) -o cat cat.o $(LDLIBS)
 
@@ -44,7 +50,7 @@ ln: ln.o
 	$(LD) $(LDFLAGS) -o ln ln.o $(LDLIBS)
 
 ls: ls.o
-	$(LD) $(LDFLAGS) -maout-heap=20480 -o ls ls.o $(LDLIBS)
+	$(LD) $(LDFLAGS) -maout-heap=$(LS_HEAP) -o ls ls.o $(LDLIBS)
 
 md5sum: md5sum.o
 	$(LD) $(LDFLAGS) -o md5sum md5sum.o $(LDLIBS)

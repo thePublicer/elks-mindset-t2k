@@ -263,8 +263,41 @@ a6:     out     %al,$PIC1_CMD   // Ack on primary controller
         jmp     was_trap        // ROM handler sent the EOI
 1:
 #endif
+#ifdef CONFIG_HW_MINDSET
+//
+//      Timer 0 runs at 100 Hz. Chain the ROM handler often enough to keep the
+//      BIOS tick count at its own 18.2 Hz, see timer-mindset.c
+//
+        or      %ax,%ax         // Is it the timer?
+        jnz     1f
+        mov     timer_count,%ax
+        sub     %ax,bios_tick_left
+        jnc     2f              // BIOS tick not due yet
+        mov     bios_tick_count,%ax
+        add     %ax,bios_tick_left
+        pushf
+        lcall   *org_irq0
+        cli
+        jmp     3f              // ROM handler sent the EOI
+2:      mov     $8,%ax          // specific EOI, timer interrupt type
+        mov     $0xff22,%dx
+        out     %ax,%dx
+//
+//      The BIOS vertical blank handler can take over 20 ms with interrupts on.
+//      Count the tick, but don't run bottom halves or reschedule in the middle
+//      of a BIOS handler: that waits for the next tick.
+//
+3:      mov     $0xff2c,%dx     // in-service register
+        in      %dx,%ax
+        test    $0xf0,%al       // INT0-INT3
+        jz      was_trap
+        jmp     restore_regs
+1:      mov     $0x8000,%ax     // non-specific EOI
+        mov     $0xff22,%dx
+#else
         mov $0x8000, %ax        // set the NSPEC bit on the
         mov $0xff02, %dx        // EOI register so the ICU
+#endif
         out %ax, %dx            // acks the highest priority interrupt
 
 #elif defined(CONFIG_ARCH_NECV25)

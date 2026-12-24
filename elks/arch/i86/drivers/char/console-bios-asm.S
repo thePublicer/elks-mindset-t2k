@@ -39,6 +39,7 @@ bios_setcursor:
 // void bios_getcursor (byte_t * x, byte_t * y)
 
 bios_getcursor:
+	xor    %bh,%bh		// page 0
 	mov    $3,%ah		// get cursor position
 	push   %bp		// some BIOS may destroy BP
 	int    $0x10

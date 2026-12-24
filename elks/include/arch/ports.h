@@ -88,6 +88,12 @@
 
 #ifdef CONFIG_ARCH_8018X
 #define TIMER_IRQ       0  /* logical IRQ number, NOT related to the actual IRQ vector! */
+#ifdef CONFIG_HW_MINDSET
+/* PC speaker, bell-8254.c: no such hardware, the BIOS emulates it by trapping port I/O */
+#define TIMER_CMDS_PORT 0x43
+#define TIMER2_PORT     0x42
+#define SPEAKER_PORT    0x61
+#endif
 #endif
 
 #ifdef CONFIG_ARCH_NECV25

@@ -71,8 +71,10 @@ devices:
 
 ##############################################################################
 # Direct floppy devices.
+ifndef CONFIG_HW_MINDSET
 	$(MKDEV) /dev/df0        b 4 0
 	$(MKDEV) /dev/df1        b 4 1
+endif
 #	$(MKDEV) /dev/df0-360    b 4 2
 #	$(MKDEV) /dev/df0-1200   b 4 4
 #	$(MKDEV) /dev/df0-360at3 b 4 6
@@ -84,6 +86,7 @@ devices:
 
 ##############################################################################
 # Direct hard drive/ATA-CF devices.
+ifndef CONFIG_HW_MINDSET
 	$(MKDEV) /dev/cfa  b 5 0
 	$(MKDEV) /dev/cfa1 b 5 1
 	$(MKDEV) /dev/cfa2 b 5 2
@@ -97,6 +100,7 @@ devices:
 	$(MKDEV) /dev/cfb2 b 5 10
 	$(MKDEV) /dev/cfb3 b 5 11
 	$(MKDEV) /dev/cfb4 b 5 12
+endif
 
 #	$(MKDEV) /dev/dha  b 5 0
 #	$(MKDEV) /dev/dhb  b 5 8
@@ -161,12 +165,16 @@ endif
 
 # PS/2 mouse port
 
+ifndef CONFIG_HW_MINDSET
 	$(MKDEV) /dev/psaux c 4 32
+endif
 
 ##############################################################################
 # Sound Blaster DSP
 
+ifndef CONFIG_HW_MINDSET
 	$(MKDEV) /dev/dsp	c 5 0 1 1 0666
+endif
 
 ##############################################################################
 # Parallel devices, as detected by the ROM BIOS.
@@ -182,11 +190,13 @@ endif
 ##############################################################################
 # Ethernet devices
 
+ifndef CONFIG_HW_MINDSET
 	$(MKDEV) /dev/ne0 c 9 0
 	$(MKDEV) /dev/wd0 c 9 1
 	$(MKDEV) /dev/3c0 c 9 2
 	$(MKDEV) /dev/ul0 c 9 3
 	$(MKDEV) /dev/le0 c 9 4
+endif
 
 ##############################################################################
 # ROM / Flash memory card

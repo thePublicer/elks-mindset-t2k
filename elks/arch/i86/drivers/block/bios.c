@@ -156,6 +156,27 @@ notMFM1024:
         while (!time_after(jiffies, timeout)) continue;
     }
 #endif
+#ifdef CONFIG_HW_MINDSET
+    /*
+     * The BIOS waits for the floppy motor to reach speed before a write but not
+     * before a read, so the first read after an idle time normally times out.
+     * Make that attempt here, without the caller reporting an error, and leave
+     * the motor running for the real one. BDA 40:3F has motor bits in 0-1, as
+     * drive | 2 while running.
+     */
+    if (cmd == BIOSHD_READ && drive < 2 && (peekb(0x3F, 0x40) & 3) != (drive | 2)) {
+        unsigned int ax = BD_AX, bx = BD_BX, cx = BD_CX, dx = BD_DX, es = BD_ES;
+
+        if (!call_bios(&bdt))
+            return 0;
+        bios_disk_reset(drive);
+        BD_AX = ax;
+        BD_BX = bx;
+        BD_CX = cx;
+        BD_DX = dx;
+        BD_ES = es;
+    }
+#endif
     return call_bios(&bdt);
 }
 
@@ -257,7 +278,7 @@ int INITPROC bios_gethdinfo(struct drive_infot *drivep) {
 
 static BFPROC void bios_disk_park(struct gendisk *hd)
 {
-#if defined(CONFIG_ARCH_IBMPC) || defined(CONFIG_HW_PHILIPS_YES)
+#if defined(CONFIG_ARCH_IBMPC) || defined(CONFIG_HW_PHILIPS_YES) || defined(CONFIG_HW_MINDSET)
     struct drive_infot *drivep;
     unsigned int cyl;
 
@@ -314,6 +335,11 @@ int INITPROC bios_getfdinfo(struct drive_infot *drivep)
 #if defined(CONFIG_ARCH_IBMPC) || defined(CONFIG_HW_PHILIPS_YES)
     drivep[0] = fd_types[FD720];
     drivep[1] = fd_types[FD720];
+#endif
+
+#ifdef CONFIG_HW_MINDSET
+    drivep[0] = fd_types[FD360];
+    drivep[1] = fd_types[FD360];
 #endif
 
     return ndrives;

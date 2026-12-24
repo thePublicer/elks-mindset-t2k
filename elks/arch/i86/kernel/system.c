@@ -94,7 +94,9 @@ void INITPROC kernel_banner_arch(void) {
     printk("PC-9801 cpu %d, ", arch_cpu);
 #endif
 
-#ifdef CONFIG_ARCH_8018X
+#ifdef CONFIG_HW_MINDSET
+    printk("Mindset machine, ");
+#elif defined(CONFIG_ARCH_8018X)
     printk("8018X machine, ");
 #endif
 

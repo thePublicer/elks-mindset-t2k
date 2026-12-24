@@ -4,7 +4,11 @@
 /* tunable parameters - changing these can have a large effect on kernel data size */
 
 /* kernel */
+#ifdef CONFIG_HW_MINDSET
+#define MAX_TASKS       10      /* Max # processes, 256K system */
+#else
 #define MAX_TASKS       16      /* Max # processes */
+#endif
 
 #ifdef CONFIG_ARCH_PC98
 #define KSTACK_BYTES    740     /* Size of kernel stacks for PC-98 */
@@ -30,7 +34,11 @@
 #define GDT_SIZE        0xB810  /* B800+10, =47120 GDT table size, must be mult of 0x10 */
 
 /* buffers */
+#ifdef CONFIG_HW_MINDSET
+#define NR_MAPBUFS      5       /* Number of internal L1 buffers, 256K system */
+#else
 #define NR_MAPBUFS      8       /* Number of internal L1 buffers */
+#endif
 
 #ifdef CONFIG_ASYNCIO
 #define NR_REQUEST      15      /* Number of async I/O request headers */
@@ -39,8 +47,13 @@
 #endif
 
 /* filesystem */
+#ifdef CONFIG_HW_MINDSET
+#define NR_INODE        48      /* smaller tables for a 256K system */
+#define NR_FILE         40
+#else
 #define NR_INODE        96      /* this should be bigger than NR_FILE */
 #define NR_FILE         64      /* this can well be larger on a larger system */
+#endif
 #define NR_OPEN         20      /* Max open files per process */
 #define NR_SUPER        6       /* Max mounts */
 

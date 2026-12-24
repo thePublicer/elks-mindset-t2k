@@ -30,6 +30,10 @@ ifeq ($(CONFIG_ARCH_8018X), y)
 HOST_SPECIFIC = host-8018x.o
 endif
 
+ifeq ($(CONFIG_HW_MINDSET), y)
+HOST_SPECIFIC = host-stubs.o
+endif
+
 ifndef HOST_SPECIFIC
 HOST_SPECIFIC = host-stubs.o
 endif

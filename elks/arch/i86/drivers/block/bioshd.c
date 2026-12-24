@@ -388,7 +388,9 @@ struct gendisk * INITPROC bioshd_init(void)
         return NULL;
 
     /* FIXME perhaps remove for speed on floppy boot*/
+#ifndef CONFIG_HW_MINDSET       /* no port 3F2h, BIOS turns motors off itself */
     outb_p(0x0C, FDC_DOR);      /* FD motors off, enable IRQ and DMA*/
+#endif
 
 #ifdef PER_DRIVE_INFO
     {

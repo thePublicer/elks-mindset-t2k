@@ -28,8 +28,11 @@ mainmenu_option next_comment
 	elif [ "$CONFIG_ARCH_8018X" = "y" ]; then
 
 		bool 'Philips :YES (P2056)' CONFIG_HW_PHILIPS_YES n
+		if [ "$CONFIG_HW_PHILIPS_YES" != "y" ]; then
+			bool 'Mindset (M1001/M1500)' CONFIG_HW_MINDSET n
+		fi
 
-		if [ "$CONFIG_HW_PHILIPS_YES" = "y" ]; then
+		if [ "$CONFIG_HW_PHILIPS_YES" = "y" ] || [ "$CONFIG_HW_MINDSET" = "y" ]; then
 			define_bool CONFIG_CONSOLE_8018X    n
 			define_bool CONFIG_CONSOLE_BIOS     y
 		else

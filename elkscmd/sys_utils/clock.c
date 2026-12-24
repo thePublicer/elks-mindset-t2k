@@ -168,7 +168,8 @@ int verbose;
 void do_gettime(struct tm *);
 void do_settime(struct tm *);
 
-#if defined(CONFIG_ARCH_IBMPC) || defined(CONFIG_ARCH_8018X) || defined(CONFIG_ARCH_SOLO86)
+#if defined(CONFIG_ARCH_IBMPC) || defined(CONFIG_ARCH_SOLO86) || \
+    (defined(CONFIG_ARCH_8018X) && !defined(CONFIG_HW_MINDSET))
 void cmos_settime(struct tm *);
 void cmos_gettime(struct tm *);
 #endif
@@ -397,7 +398,8 @@ static int hex_bcd(int hex_data)
 }
 
 /****************************************************************************/
-#if defined(CONFIG_ARCH_IBMPC) || defined(CONFIG_ARCH_8018X) || defined(CONFIG_ARCH_SOLO86)
+#if defined(CONFIG_ARCH_IBMPC) || defined(CONFIG_ARCH_SOLO86) || \
+    (defined(CONFIG_ARCH_8018X) && !defined(CONFIG_HW_MINDSET))
 
 #if defined(CONFIG_ARCH_IBMPC) || defined(CONFIG_ARCH_8018X)
 #define CMOS_CMDREG     0x70
@@ -518,6 +520,61 @@ void cmos_settime(struct tm *tmp)
 
     cmos_write(10, save_freq_select);
     cmos_write(11, save_control);
+}
+#endif
+
+/****************************************************************************/
+#ifdef CONFIG_HW_MINDSET
+/*
+ * The battery-backed clock belongs to the System 8042, reached through BIOS
+ * INT EEh. All values are binary, the year is two digits:
+ *      AH=0Ch/0Dh  get/set time    BL=seconds BH=minutes CL=hours
+ *      AH=0Eh/0Fh  get/set date    BL=weekday (1=Sunday) BH=day CL=month CH=year
+ */
+static void mindset_clock(int func, unsigned int *bx, unsigned int *cx)
+{
+    unsigned int ax = func << 8;
+
+    __asm__ volatile ("int $0xEE"
+                      :"+a" (ax), "+b" (*bx), "+c" (*cx)
+                      :
+                      :"dx", "si", "di", "memory", "cc");
+}
+
+void do_gettime(struct tm *tm)
+{
+    unsigned int bx, cx, sec;
+
+    do {                        /* in case time carries into date during read */
+        bx = cx = 0;
+        mindset_clock(0x0C, &bx, &cx);
+        sec = bx;
+        tm->tm_sec = bx & 0xFF;
+        tm->tm_min = bx >> 8;
+        tm->tm_hour = cx & 0xFF;
+        bx = cx = 0;
+        mindset_clock(0x0E, &bx, &cx);
+        tm->tm_wday = (bx & 0xFF) - 1;
+        tm->tm_mday = bx >> 8;
+        tm->tm_mon = cx & 0xFF;
+        tm->tm_year = cx >> 8;
+        bx = cx = 0;
+        mindset_clock(0x0C, &bx, &cx);
+    } while (bx != sec);
+    if (tm->tm_year < 70)
+        tm->tm_year += 100;     /* 70..99 => 1970..1999, 0..69 => 2000..2069 */
+}
+
+void do_settime(struct tm *tm)
+{
+    unsigned int bx, cx;
+
+    bx = (tm->tm_min << 8) | tm->tm_sec;
+    cx = tm->tm_hour;
+    mindset_clock(0x0D, &bx, &cx);
+    bx = (tm->tm_mday << 8) | (tm->tm_wday + 1);
+    cx = ((tm->tm_year % 100) << 8) | (tm->tm_mon + 1);
+    mindset_clock(0x0F, &bx, &cx);
 }
 #endif
 
