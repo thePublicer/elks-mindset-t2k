@@ -11,66 +11,32 @@ usage()
 	exit 1
 }
 
+# loops rather than many commands, for shells with a small heap
 create_dev_dir()
 {
 	echo "Creating /dev"
 	mkdir -p $MNT/dev
-	mknod -p $MNT/dev/hda	b 3 0
-	mknod -p $MNT/dev/hda1	b 3 1
-	mknod -p $MNT/dev/hda2	b 3 2
-	mknod -p $MNT/dev/hda3	b 3 3
-	mknod -p $MNT/dev/hda4	b 3 4
-	mknod -p $MNT/dev/fd0	b 3 32
-	mknod -p $MNT/dev/fd1	b 3 40
-	mknod -p $MNT/dev/df0	b 4 0
-	mknod -p $MNT/dev/df1	b 4 1
-	mknod -p $MNT/dev/cfa	b 5 0
-	mknod -p $MNT/dev/cfa1	b 5 1
-	mknod -p $MNT/dev/cfa2	b 5 2
-	mknod -p $MNT/dev/cfa3	b 5 3
-	mknod -p $MNT/dev/cfa4	b 5 4
-	mknod -p $MNT/dev/kmem	c 1 2
-	mknod -p $MNT/dev/null	c 1 3
-	mknod -p $MNT/dev/zero	c 1 5
-	mknod -p $MNT/dev/tcpdev	c 8 0
-	mknod -p $MNT/dev/ne0	c 9 0
-	mknod -p $MNT/dev/wd0	c 9 1
-	mknod -p $MNT/dev/3c0	c 9 2
-	mknod -p $MNT/dev/ptyp0	c 2 8
-	mknod -p $MNT/dev/ttyp0	c 4 8
-	mknod -p $MNT/dev/tty1	c 4 0
-	mknod -p $MNT/dev/ttyS0	c 4 64
-	mknod -p $MNT/dev/ttyS1	c 4 65
-	mknod -p $MNT/dev/console	c 4 254
+	for dev in "hda b 3 0" "hda1 b 3 1" "hda2 b 3 2" "hda3 b 3 3" \
+		"hda4 b 3 4" "fd0 b 3 32" "fd1 b 3 40" "df0 b 4 0" "df1 b 4 1" \
+		"cfa b 5 0" "cfa1 b 5 1" "cfa2 b 5 2" "cfa3 b 5 3" "cfa4 b 5 4" \
+		"kmem c 1 2" "null c 1 3" "zero c 1 5" "tcpdev c 8 0" "ne0 c 9 0" \
+		"wd0 c 9 1" "3c0 c 9 2" "ptyp0 c 2 8" "ttyp0 c 4 8" "tty1 c 4 0" \
+		"ttyS0 c 4 64" "ttyS1 c 4 65" "console c 4 254" "tty c 4 255"
+	do
+		mknod -p $MNT/dev/$dev
+	done
 	chmod 0600 $MNT/dev/console
-	mknod -p $MNT/dev/tty	c 4 255
 	chmod 0666 $MNT/dev/tty
 	if test "$small" = "1"; then return; fi
-	mknod -p $MNT/dev/hdb	b 3 8
-	mknod -p $MNT/dev/hdb1	b 3 9
-	mknod -p $MNT/dev/hdb2	b 3 10
-	mknod -p $MNT/dev/hdb3	b 3 11
-	mknod -p $MNT/dev/hdb4	b 3 12
-	mknod -p $MNT/dev/hdc	b 3 16
-	mknod -p $MNT/dev/hdc1	b 3 17
-	mknod -p $MNT/dev/hdd	b 3 24
-	mknod -p $MNT/dev/cfb	b 5 8
-	mknod -p $MNT/dev/cfb1	b 5 9
-	mknod -p $MNT/dev/cfb2	b 5 10
-	mknod -p $MNT/dev/cfb3	b 5 11
-	mknod -p $MNT/dev/cfb4	b 5 12
-	mknod -p $MNT/dev/rd0	b 1 0
-	mknod -p $MNT/dev/rd1	b 1 1
-	mknod -p $MNT/dev/tty2	c 4 1
-	mknod -p $MNT/dev/tty3	c 4 2
-	mknod -p $MNT/dev/ttyS2	c 4 66
-	mknod -p $MNT/dev/ttyS3	c 4 67
-	mknod -p $MNT/dev/ttyp1	c 4 9
-	mknod -p $MNT/dev/ttyp2	c 4 10
-	mknod -p $MNT/dev/ttyp3	c 4 11
-	mknod -p $MNT/dev/ptyp1	c 2 9
-	mknod -p $MNT/dev/ptyp2	c 2 10
-	mknod -p $MNT/dev/ptyp3	c 2 11
+	for dev in "hdb b 3 8" "hdb1 b 3 9" "hdb2 b 3 10" "hdb3 b 3 11" \
+		"hdb4 b 3 12" "hdc b 3 16" "hdc1 b 3 17" "hdd b 3 24" "cfb b 5 8" \
+		"cfb1 b 5 9" "cfb2 b 5 10" "cfb3 b 5 11" "cfb4 b 5 12" "rd0 b 1 0" \
+		"rd1 b 1 1" "tty2 c 4 1" "tty3 c 4 2" "ttyS2 c 4 66" "ttyS3 c 4 67" \
+		"ttyp1 c 4 9" "ttyp2 c 4 10" "ttyp3 c 4 11" "ptyp1 c 2 9" "ptyp2 c 2 10" \
+		"ptyp3 c 2 11"
+	do
+		mknod -p $MNT/dev/$dev
+	done
 }
 
 create_directories()
@@ -86,36 +52,12 @@ copy_bin_files()
 {
 	echo "Copying /bin"
 	if test "$small" = "1"; then
-	cp /bin/sh	$MNT/bin
-	cp /bin/cat	$MNT/bin
-	cp /bin/clock	$MNT/bin
-	cp /bin/chmod	$MNT/bin
-	cp /bin/cp	$MNT/bin
-	cp /bin/date	$MNT/bin
-	cp /bin/df	$MNT/bin
-	cp /bin/echo	$MNT/bin
-	cp /bin/fdisk	$MNT/bin
-	cp /bin/init	$MNT/bin
-	cp /bin/getty	$MNT/bin
-	cp /bin/login	$MNT/bin
-	cp /bin/ls	$MNT/bin
-	cp /bin/makeboot $MNT/bin
-	cp /bin/meminfo $MNT/bin
-	cp /bin/mkdir	$MNT/bin
-	cp /bin/mkfat	$MNT/bin
-	cp /bin/mkfs	$MNT/bin
-	cp /bin/mknod	$MNT/bin
-	cp /bin/mount	$MNT/bin
-	cp /bin/mv	$MNT/bin
-	cp /bin/printenv $MNT/bin
-	cp /bin/ps	$MNT/bin
-	cp /bin/pwd	$MNT/bin
-	cp /bin/shutdown $MNT/bin
-	cp /bin/rm	$MNT/bin
-	cp /bin/sync	$MNT/bin
-	cp /bin/sys	$MNT/bin
-	cp /bin/umount	$MNT/bin
-	cp /bin/uname	$MNT/bin
+	for file in sh cat clock chmod cp date df echo fdisk init getty \
+		login ls makeboot meminfo mkdir mkfat mkfs mknod mount mv printenv \
+		ps pwd shutdown rm sync sys umount uname
+	do
+		cp /bin/$file $MNT/bin
+	done
 	else
 	cp -fvR /bin $MNT/bin
 	fi
