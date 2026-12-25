@@ -18,6 +18,8 @@
 #include <linuxmt/chqueue.h>
 #include <linuxmt/ntty.h>
 #include <linuxmt/kd.h>
+#include <arch/io.h>
+#include <arch/irq.h>
 #include "console.h"
 #include "console-bios.h"
 
@@ -151,6 +153,27 @@ static void ScrollDown(Console * C, int y)
 static segment_s *save_page[MAX_CONSOLES];
 static pid_t glock_pid;         /* process holding glock */
 
+#define DISP_DATA       0x8320
+#define DISP_CTRL       0x8322
+#define DISP_SYNC       0x55    /* read and write register 5 */
+#define GENLOCK         0x0200  /* there, and in the BIOS's copy at 40:15 */
+
+/* text isn't readable over external video, which programs can show */
+static void genlock_off(void)
+{
+    unsigned int ctrl;
+    flag_t flags;
+
+    save_flags(flags);
+    clr_irq();                  /* the BIOS's display interrupt uses these, too */
+    pokew(0x15, 0x40, peekw(0x15, 0x40) & ~GENLOCK);
+    ctrl = inw(DISP_CTRL);
+    outw((ctrl & 0xEF88) | DISP_SYNC, DISP_CTRL);
+    outw(inw(DISP_DATA) & ~GENLOCK, DISP_DATA);
+    outw(ctrl, DISP_CTRL);
+    restore_flags(flags);
+}
+
 static void graph_acquire(void)
 {
     int i;
@@ -170,6 +193,7 @@ static void graph_release(void)
     int i;
     int words = Con[0].Width * Con[0].Height;
 
+    genlock_off();
     bios_textmode();
     for (i = 0; i < NumConsoles; i++) {
         if (save_page[i]) {
