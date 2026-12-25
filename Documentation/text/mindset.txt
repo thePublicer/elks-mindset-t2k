@@ -107,9 +107,15 @@ killed. The driver also rings the bell, but not while a program has it open.
 Setting a graphics mode puts the sound processor back into the mode with four
 voices, so choose the sound mode after mg_open().
 
-Notes play about 1% lower than asked for, like the BIOS's own beeps. The stereo
-module is not used. The driver is CONFIG_CHAR_DEV_SND and takes 2K. The programs
-are not on the floppy with Nano-X, which has no room for them and mgdemo.
+The driver finds the stereo module when it starts ("snd: stereo module"). It is a
+second sound processor for the right side, and the first is then only heard on the
+left. All sound plays on both sides, unless a program asks for separate ones with
+SND_STEREO, which gives it four more voices, or three for effects. "msound" does.
+To try it on the emulator, start that with --stereo.
+
+Notes play about 1% lower than asked for, like the BIOS's own beeps. The driver is
+CONFIG_CHAR_DEV_SND and takes 3K. The programs are not on the floppy with Nano-X,
+which has no room for them and mgdemo.
 
 Nano-X
 ------
@@ -218,5 +224,5 @@ makes the floppy faster. In /bootopts, for example:
 Not supported
 -------------
 
-Networking, the stereo sound module, and genlock. The mouse works in Nano-X
+Networking and genlock. The mouse works in Nano-X
 only, the joystick in programs that use mg_joystick().
