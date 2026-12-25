@@ -55,6 +55,14 @@ ifdef CONFIG_APPS_360K
 	-rm $(DESTDIR)/bin/net
 	-rm $(DESTDIR)/bin/setup
 endif
+ifneq ($(findstring :360n,$(CONFIG_APP_TAGS)),)
+ifndef CONFIG_INET
+	-rm $(DESTDIR)/etc/hosts
+	-rm $(DESTDIR)/etc/net.cfg
+	-rm $(DESTDIR)/etc/sashrc
+	-rm $(DESTDIR)/bin/net
+endif
+endif
 ifdef CONFIG_APPS_COMPRESS
 	awk /`echo ":nocomp" | tr -d ' '`/{print} $(TOPDIR)/elkscmd/Applications | sed '/^#/d' | sed 's#.*/##g' | cut -d" " -f 1 | sed 's#\(^.*\)#/\1/d#' > Nocomp
 ifdef CONFIG_HW_MINDSET
