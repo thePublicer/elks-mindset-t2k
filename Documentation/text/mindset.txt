@@ -123,6 +123,11 @@ To copy text in nxterm, drag over it with the left button. The right button past
 as if it were typed, also in another nxterm. Any key stops a long paste. The text is
 kept in /tmp/clipboard, or only in that nxterm when the disk is full.
 
+To resize an nxterm window, drag its bottom right corner, where the pointer changes.
+It can have 16x3 characters up to the size of the screen. The shell, ls and vi use the
+new size. While a program prints a lot, the window follows after a few seconds.
+A tmterm window keeps its size.
+
 The mouse is expected in port B, for port A use "export MOUSE_PORT=a". On the
 emulator, port B is the default.
 
