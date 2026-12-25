@@ -176,6 +176,10 @@ ifndef CONFIG_HW_MINDSET
 	$(MKDEV) /dev/dsp	c 5 0 1 1 0666
 endif
 
+ifdef CONFIG_CHAR_DEV_SND
+	$(MKDEV) /dev/snd	c 7 0 1 1 0666
+endif
+
 ##############################################################################
 # Parallel devices, as detected by the ROM BIOS.
 

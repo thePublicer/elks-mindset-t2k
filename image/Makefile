@@ -227,7 +227,7 @@ hd10mbr-mindset:
 	echo CONFIG_IMG_MINIX=y		>> Config
 	echo CONFIG_IMG_DEV=y		>> Config
 	echo CONFIG_IMG_BOOT=y		>> Config
-	sed -n -e '/CONFIG_TIME_/p'	>> Config < $(TOPDIR)/.config
+	sed -n -e '/CONFIG_TIME_/p' -e '/^CONFIG_CHAR_DEV_SND=/p'	>> Config < $(TOPDIR)/.config
 	$(MAKE) -f Make.image "CONFIG=$(TOPDIR)/image/Config" NAME=hd10-mindset
 	rm Config
 	dd if=/dev/zero bs=512 count=17 | cat - hd10-mindset.img > hd10mbr-mindset.img

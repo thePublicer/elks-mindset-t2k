@@ -41,4 +41,7 @@ mainmenu_option next_comment
 	if [ "$CONFIG_ARCH_IBMPC" = "y" ]; then
 		bool 'Sound Blaster /dev/dsp driver'	CONFIG_CHAR_DEV_DSP	  n
 	fi
+	if [ "$CONFIG_HW_MINDSET" = "y" ]; then
+		bool 'Mindset sound /dev/snd driver'	CONFIG_CHAR_DEV_SND	  y
+	fi
 endmenu

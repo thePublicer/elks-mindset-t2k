@@ -447,6 +447,13 @@ CONFIG_CHAR_DEV_DSP
   See Documentation/text/soundblaster.txt for the details, including why
   an XT-class machine with a hard disk must use IRQ 7 with DMA 1.
 
+Mindset sound /dev/snd driver
+CONFIG_CHAR_DEV_SND
+  Include support for the sound processor of the Mindset: four voices with
+  envelopes, or three with noise, that play queued notes in the background.
+  See linuxmt/snd.h. The bell uses it, too, and did not ring without it in the
+  emulator.
+
 Enable meta device driver
 CONFIG_DEV_META
   Include meta driver to provide support for userspace device drivers.

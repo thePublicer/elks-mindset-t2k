@@ -26,7 +26,7 @@
  *  4 - /dev/ttyS[0123]                            serial
  *  5 - /dev/dsp            /dev/cf[ab][1-7]       sound blaster direct ATA/CF/hd
  *  6 - /dev/lp             /dev/rom               printer       rom filesystem
- *  7 -                     /dev/mfm[ab][1-7]                 XT MFM hard disk
+ *  7 - /dev/snd            /dev/mfm[ab][1-7]      Mindset sound XT MFM hard disk
  *  8 - /dev/tcpdev                                kernel <-> ktcp
  *  9 - /dev/eth                                   NIC driver
  * 10 - /dev/cgatext
@@ -42,7 +42,7 @@
 #define TTY_MAJOR         4
 #define DSP_MAJOR         5  /* Sound Blaster /dev/dsp, audio-sb.c */
 #define LP_MAJOR          6
-                             /* 7 unused*/
+#define SND_MAJOR         7  /* Mindset /dev/snd, sound-mindset.c */
 #define TCPDEV_MAJOR      8
 #define ETH_MAJOR         9
 #define CGATEXT_MAJOR     10

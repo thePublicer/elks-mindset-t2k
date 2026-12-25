@@ -87,7 +87,11 @@ ifdef CONFIG_HW_MINDSET
     OBJS += console-headless.o
   endif
   OBJS += kbd-poll.o conio-bios.o             # no scancode keyboard
-  OBJS += bell-8254.o                         # speaker ports emulated by BIOS
+  ifdef CONFIG_CHAR_DEV_SND
+    OBJS += sound-mindset.o                   # with the bell
+  else
+    OBJS += bell-8254.o                       # speaker ports emulated by BIOS
+  endif
   ifdef CONFIG_CHAR_DEV_RS
     OBJS += serial-mindset.o serfast-mindset.o
   endif
