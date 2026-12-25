@@ -13,6 +13,12 @@
  * Calls can return before the drawing is finished: call mg_wait() before touching the
  * frame buffer. Arrays passed to them are not used any more after the call.
  *
+ * Sprites are drawn with colour 0 transparent. Their pixels are kept in the format of the
+ * current mode, so make them after mg_open(). To move them, draw everything again and
+ * mg_flip(), or in the other modes mg_grab() what is below, and put it back with
+ * mg_image(). mg_detect() chooses which pixels on the screen sprites collide with, and
+ * mg_hit() tells if a pixel of the last sprite, not only its rectangle, was drawn on one.
+ *
  * mg_transfer() is only for the library. When drawing with the BIOS through mg_int(),
  * call mg_wait() first, and set its transfer mode with function 02h.
  */
@@ -45,6 +51,12 @@ struct mg_box {
     int width, height;
 };
 
+struct mg_sprite {
+    int width, height;
+    unsigned int pitch;         /* bytes in a row */
+    unsigned char *bits;        /* from malloc() */
+};
+
 struct mg_regs {
     unsigned int ax, bx, cx, dx, si, di, es;
 };
@@ -58,6 +70,11 @@ struct mg_regs {
 #define MG_OR           2
 #define MG_XOR          3
 #define MG_TRANSPARENT  0x100
+
+/* what sprites collide with */
+#define MG_NOTHING      0
+#define MG_COLOR        1       /* pixels of a colour */
+#define MG_NOT_COLOR    2       /* pixels of all other colours */
 
 extern struct mg_info mg;       /* current mode */
 
@@ -80,6 +97,16 @@ void mg_polygon(int n, struct mg_point *p, int color);
 void mg_disc(int x, int y, int rx, int ry, int color);
 void mg_circle(int x, int y, int rx, int ry, int color);
 void mg_text(int x, int y, char *s, int color);
+
+/* 0, or -1 without memory. Rows are strings of hex digits, others are transparent */
+int mg_new_sprite(struct mg_sprite *s, int width, int height);
+int mg_make_sprite(struct mg_sprite *s, int height, char **rows);
+void mg_free_sprite(struct mg_sprite *s);
+void mg_sprite(int x, int y, struct mg_sprite *s);
+void mg_image(int x, int y, struct mg_sprite *s);       /* with colour 0 */
+void mg_grab(int x, int y, struct mg_sprite *s);        /* copy from the screen */
+void mg_detect(int what, int color);
+int mg_hit(void);
 
 void mg_int(struct mg_regs *r); /* any other BIOS call */
 

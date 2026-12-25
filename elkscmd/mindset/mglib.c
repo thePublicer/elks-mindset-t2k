@@ -14,40 +14,12 @@
 #include <sys/ioctl.h>
 #include <linuxmt/ntty.h>       /* for DCGET_GRAPH/DCREL_GRAPH */
 #include "mglib.h"
+#include "mgcp.h"
 
 #define SYSFLAGS_ON_DISPLAY2    0x0400  /* second buffer is on display */
 #define FIRSTCH     32                  /* characters in font */
 #define NCHARS      96
 #define MAXROWS     400
-
-#define MAILBOX     ((FARWORD)0xB8007D74)
-#define GCP_DONE    0x0200              /* in the status word */
-#define GCP_START   0x8300
-
-/* words of the command, addresses are of whole words and shifts count from the right */
-#define C_PATTERN   (-1)                /* word before the command, only for the BIOS and here */
-#define C_MODE      0
-#define C_SRCADDR   1
-#define C_SRCSHIFT  2
-#define C_DSTADDR   3
-#define C_DSTSHIFT  4
-#define C_WIDTH     5                   /* in bits */
-#define C_HEIGHT    6
-#define C_SRCPITCH  7
-#define C_DSTPITCH  8
-#define C_READMASK  9
-#define C_SRCSEG    10
-#define C_DSTSEG    11
-
-/* bits of C_MODE, as the CPU sees them */
-#define MODE_SRCINC 0x0001              /* advance in the source, not set for a pattern */
-#define MODE_WORDS  0x0002              /* fill C_WIDTH bytes in a row with the source word */
-#define MODE_BPP    0x0018              /* set by the BIOS */
-
-typedef volatile unsigned int __far *FARWORD;
-
-/* mgint.S */
-extern void mg_blit(int x, int y, int width, int height);
 
 struct mg_info mg;
 
@@ -69,38 +41,25 @@ static unsigned int bufseg[2];
 static unsigned int fontbits[NCHARS * 8 / 2 * 4];
 static unsigned int glyphrow;           /* bytes in a row of a character */
 
-/* used by mg_blit, too */
+/* used by mg_blit and mgsprite.c, too */
 FARWORD mg_cmd;
 unsigned int mg_base;                   /* offset of the buffer being drawn in */
 unsigned int mg_pitch;                  /* bytes in a row */
+unsigned int mg_dstseg;                 /* of the buffer being drawn in, for the GCP */
 unsigned char mg_shift;                 /* log2 of bits per pixel */
 
 static unsigned int cmdseg, cmdoff;     /* as the GCP wants them */
-static unsigned int cmdmode;            /* bits per pixel and transfer mode */
-static int clipleft, clipright, cliptop, clipbottom;    /* last ones are inside */
+unsigned int mg_mode;                   /* bits per pixel and transfer mode */
+int mg_left, mg_right, mg_top, mg_bottom;       /* clipping rectangle, inclusive */
 
 /* first and last pixel of each row of a filled shape */
 static int rowmin[MAXROWS], rowmax[MAXROWS];
-
-static inline __attribute__((always_inline)) unsigned int swap(unsigned int v)
-{
-    __asm__ ("xchg %%al,%%ah" : "+a" (v));
-    return v;
-}
-
-static unsigned int dseg(void)
-{
-    unsigned int ds;
-
-    __asm__ volatile ("mov %%ds,%0" : "=r" (ds));
-    return ds;
-}
 
 /*
  * Wait until the GCP is done, before changing the command. Interrupts are taken
  * meanwhile, which WAIT (for the GCP's BUSY pin) could delay, so that comes last.
  */
-static void gcp_wait(void)
+void mg_gcp_wait(void)
 {
     __asm__ volatile (
         "push %%es\n\t"
@@ -118,7 +77,7 @@ static void gcp_wait(void)
         : : "a" (0xB800), "i" (GCP_DONE), "b" (0x7D74) : "cx", "cc", "memory");
 }
 
-static void gcp_start(void)
+void mg_gcp_start(void)
 {
     __asm__ volatile (
         "push %%es\n\t"
@@ -142,10 +101,11 @@ static void set_drawbuf(int n)
     r.es = bufseg[n];
     mg_int(&r);                 /* fills in C_DSTSEG and C_DSTPITCH */
     drawbuf = n;
+    mg_dstseg = mg_cmd[C_DSTSEG];
     mg_base = 0;
-    clipleft = cliptop = 0;     /* the BIOS resets its own, too */
-    clipright = mg.width - 1;
-    clipbottom = mg.height - 1;
+    mg_left = mg_top = 0;       /* the BIOS resets its own, too */
+    mg_right = mg.width - 1;
+    mg_bottom = mg.height - 1;
 }
 
 /* is the second buffer on display? */
@@ -200,7 +160,7 @@ int mg_open(int mode)
             return -1;          /* stdin isn't the screen, or it's in use */
         is_open = 1;
     } else
-        gcp_wait();
+        mg_gcp_wait();
     mg = modes[mode];
     mg_shift = mg.bpp >> 1;
     mg_pitch = mg.width / 8 * mg.bpp;
@@ -215,7 +175,7 @@ int mg_open(int mode)
     cmdoff = MAILBOX[2];
     cmdseg = MAILBOX[3];
     mg_cmd = (FARWORD)(((unsigned long)swap(cmdseg) << 16) | swap(cmdoff));
-    cmdmode = mg_cmd[C_MODE] & MODE_BPP;
+    mg_mode = mg_cmd[C_MODE] & MODE_BPP;
     set_drawbuf(mg.buffers == 2 ? !displayed() : 0);
     init_font();
     return 0;
@@ -231,7 +191,8 @@ void mg_close(void)
 
 void mg_wait(void)
 {
-    gcp_wait();
+    mg_gcp_wait();
+    mg_cmd[C_MODE] = mg_mode;   /* the BIOS expects it to stay */
 }
 
 void mg_flip(void)
@@ -264,9 +225,9 @@ void mg_palette(int border, int first, int n, unsigned int *colors)
 
 void mg_transfer(int mode)
 {
-    cmdmode = (cmdmode & MODE_BPP) | ((mode & 7) << 10);
+    mg_mode = (mg_mode & MODE_BPP) | ((mode & 7) << 10);
     if (mode & MG_TRANSPARENT)
-        cmdmode |= 0x4000;
+        mg_mode |= MODE_CLEAR0;
 }
 
 void mg_clip(int left, int right, int top, int bottom)
@@ -280,10 +241,10 @@ void mg_clip(int left, int right, int top, int bottom)
     r.cx = top;
     r.dx = bottom;
     mg_int(&r);                 /* for other BIOS calls */
-    clipleft = left < 0 ? 0 : left;
-    cliptop = top < 0 ? 0 : top;
-    clipright = (unsigned)right > mg.width - 1 ? mg.width - 1 : right;
-    clipbottom = (unsigned)bottom > mg.height - 1 ? mg.height - 1 : bottom;
+    mg_left = left < 0 ? 0 : left;
+    mg_top = top < 0 ? 0 : top;
+    mg_right = (unsigned)right > mg.width - 1 ? mg.width - 1 : right;
+    mg_bottom = (unsigned)bottom > mg.height - 1 ? mg.height - 1 : bottom;
 }
 
 unsigned int mg_fill(int color)
@@ -299,9 +260,9 @@ unsigned int mg_fill(int color)
 /* the same for all fills until the next copy, also waits for the last command */
 static void set_pattern(unsigned int pattern)
 {
-    gcp_wait();
+    mg_gcp_wait();
     mg_cmd[C_PATTERN] = pattern;
-    mg_cmd[C_MODE] = cmdmode;
+    mg_cmd[C_MODE] = mg_mode;
     mg_cmd[C_SRCADDR] = swap(swap(cmdoff) - 2);
     mg_cmd[C_SRCSHIFT] = swap(15);
     mg_cmd[C_SRCPITCH] = swap(2);
@@ -312,14 +273,14 @@ static void set_pattern(unsigned int pattern)
 /* fill columns x to x2 of rows y to y2 with the pattern, starting at the left */
 static void fill(int x, int y, int x2, int y2)
 {
-    if (x < clipleft)
-        x = clipleft;
-    if (y < cliptop)
-        y = cliptop;
-    if (x2 > clipright)
-        x2 = clipright;
-    if (y2 > clipbottom)
-        y2 = clipbottom;
+    if (x < mg_left)
+        x = mg_left;
+    if (y < mg_top)
+        y = mg_top;
+    if (x2 > mg_right)
+        x2 = mg_right;
+    if (y2 > mg_bottom)
+        y2 = mg_bottom;
     if (x <= x2 && y <= y2)
         mg_blit(x, y, x2 - x + 1, y2 - y + 1);
 }
@@ -328,13 +289,13 @@ static void fill(int x, int y, int x2, int y2)
 void mg_clear(int color)
 {
     set_pattern(mg_fill(color));
-    mg_cmd[C_MODE] = (cmdmode & MODE_BPP) | MODE_WORDS;
+    mg_cmd[C_MODE] = (mg_mode & MODE_BPP) | MODE_WORDS;
     mg_cmd[C_DSTADDR] = swap(mg_base);
     mg_cmd[C_DSTSHIFT] = swap(15);
     mg_cmd[C_WIDTH] = swap(mg_pitch * mg.height);
-    gcp_start();
-    gcp_wait();
-    mg_cmd[C_MODE] = cmdmode;      /* the BIOS expects it to stay */
+    mg_gcp_start();
+    mg_gcp_wait();
+    mg_cmd[C_MODE] = mg_mode;      /* the BIOS expects it to stay */
 }
 
 void mg_boxes(int n, struct mg_box *b)
@@ -369,7 +330,7 @@ void mg_points(int n, struct mg_point *p, int color)
 /* add columns x to x2 to a row of a filled shape */
 static void add_row(int y, int x, int x2)
 {
-    if (y < cliptop || y > clipbottom)
+    if (y < mg_top || y > mg_bottom)
         return;
     if (x < rowmin[y])
         rowmin[y] = x;
@@ -380,9 +341,9 @@ static void add_row(int y, int x, int x2)
 /* start a filled shape of rows y to y2 */
 static void begin_rows(int y, int y2)
 {
-    if (y < cliptop)
-        y = cliptop;
-    for (; y <= y2 && y <= clipbottom; y++) {
+    if (y < mg_top)
+        y = mg_top;
+    for (; y <= y2 && y <= mg_bottom; y++) {
         rowmin[y] = 32767;
         rowmax[y] = -32767;
     }
@@ -392,10 +353,10 @@ static void fill_rows(int y, int y2)
 {
     int first;
 
-    if (y < cliptop)
-        y = cliptop;
-    if (y2 > clipbottom)
-        y2 = clipbottom;
+    if (y < mg_top)
+        y = mg_top;
+    if (y2 > mg_bottom)
+        y2 = mg_bottom;
     while (y <= y2) {
         first = y;              /* as many equal rows as possible at once */
         do {
@@ -483,8 +444,8 @@ static void line(int x, int y, int x2, int y2, void (*piece)(int, int, int, int)
 
 static int outside(int x, int y)
 {
-    return (x < clipleft ? 1 : x > clipright ? 2 : 0) |
-        (y < cliptop ? 4 : y > clipbottom ? 8 : 0);
+    return (x < mg_left ? 1 : x > mg_right ? 2 : 0) |
+        (y < mg_top ? 4 : y > mg_bottom ? 8 : 0);
 }
 
 /* move the ends to the edge of the clipping rectangle, as the BIOS does it */
@@ -505,11 +466,11 @@ static void clipped_line(int x, int y, int x2, int y2)
             out = out2;
         }
         if (out & 12) {
-            t = (out & 4) ? cliptop : clipbottom;
+            t = (out & 4) ? mg_top : mg_bottom;
             x += scale(x2 - x, t - y, y2 - y);
             y = t;
         } else {
-            t = (out & 1) ? clipleft : clipright;
+            t = (out & 1) ? mg_left : mg_right;
             y += scale(y2 - y, t - x, x2 - x);
             x = t;
         }
@@ -608,24 +569,24 @@ void mg_text(int x, int y, char *s, int color)
 {
     int c, left, top, right, bottom;
 
-    top = y < cliptop ? cliptop : y;
-    bottom = y + 7 > clipbottom ? clipbottom : y + 7;
+    top = y < mg_top ? mg_top : y;
+    bottom = y + 7 > mg_bottom ? mg_bottom : y + 7;
     if (top > bottom)
         return;
-    gcp_wait();
-    mg_cmd[C_MODE] = cmdmode | MODE_SRCINC;
+    mg_gcp_wait();
+    mg_cmd[C_MODE] = mg_mode | MODE_SRCINC;
     mg_cmd[C_SRCPITCH] = swap(glyphrow);
     mg_cmd[C_READMASK] = mg_fill(color);
     mg_cmd[C_SRCSEG] = swap(dseg());
     for (; (c = (unsigned char)*s) != 0; s++, x += 8) {
-        left = x < clipleft ? clipleft : x;
-        right = x + 7 > clipright ? clipright : x + 7;
+        left = x < mg_left ? mg_left : x;
+        right = x + 7 > mg_right ? mg_right : x + 7;
         c -= FIRSTCH;
         if ((unsigned)c >= NCHARS || left > right)
             continue;
         c = (unsigned int)fontbits + (c * 8 + top - y) * glyphrow;
         left -= x;
-        gcp_wait();
+        mg_gcp_wait();
         mg_cmd[C_SRCADDR] = swap(c + (((left << mg_shift) >> 3) & ~1));
         mg_cmd[C_SRCSHIFT] = swap(15 - ((left << mg_shift) & 15));
         left += x;

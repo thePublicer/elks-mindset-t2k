@@ -49,7 +49,7 @@
 #   :test       Apps for testing various functionality      test
 #   :other      Other apps
 #   :romprg     8018X flash rom programmer                  romprg
-#   :mindset    Mindset graphics                            mindset
+#   :mindset    Mindset graphics and sound, not with :360n  mindset
 #   :busyelks   Busyelks                                    busyelks
 #   :be-*       File created as symlink if busyelks option 'B' set
 #   ::path/file path/file to install file as on $(DESTDIR)
@@ -194,6 +194,8 @@ tui/ttypong                     :tui                            :1440k
 tui/tetris                      :tui            :360c   :1200k
 tui/invaders                    :tui                    :1232k  :1440k
 mindset/mgdemo                  :mindset
+mindset/meteors                 :mindset
+mindset/msound                  :mindset
 gui/paint                                    :gui               :1440k
 gui/images/cls.bmp    ::lib/paint/cls.bmp    :gui               :1440k
 gui/images/save.bmp   ::lib/paint/save.bmp   :gui               :1440k

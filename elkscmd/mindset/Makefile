@@ -1,11 +1,11 @@
-# Mindset graphics library and demo, only built with CONFIG_HW_MINDSET
+# Mindset graphics library, sound and demos, only built with CONFIG_HW_MINDSET
 BASEDIR=..
 
 include $(BASEDIR)/Makefile-rules
 
 ###############################################################################
 
-PRGS = mgdemo
+PRGS = mgdemo meteors msound
 MGLIB = mglib.o mgint.o
 
 all: $(PRGS)
@@ -13,7 +13,14 @@ all: $(PRGS)
 mgdemo: mgdemo.o $(MGLIB)
 	$(LD) $(LDFLAGS) -o $@ $^ $(LDLIBS)
 
-mgdemo.o mglib.o: mglib.h
+meteors: meteors.o mgsprite.o $(MGLIB)
+	$(LD) $(LDFLAGS) -o $@ $^ $(LDLIBS)
+
+msound: msound.o
+	$(LD) $(LDFLAGS) -o $@ $^ $(LDLIBS)
+
+mgdemo.o meteors.o mglib.o mgsprite.o: mglib.h
+mglib.o mgsprite.o: mgcp.h
 
 install: $(PRGS)
 	$(INSTALL) $(PRGS) $(DESTDIR)/bin
