@@ -69,6 +69,12 @@ mode and the palette with the graphics BIOS (INT EFh) and draws with the graphic
 chip (GCP) directly. The pictures are the same as with the BIOS, except polygons and
 discs in transfer mode XOR, where the BIOS inverts some pixels twice.
 
+The library also has sprites (mgsprite.c). The chip draws them at any position,
+leaves out colour 0, and tells if one of their pixels was drawn on a chosen
+colour, or on anything but that colour. "meteors" is a small game that uses them,
+with sound. The arrow keys move the ship, down stops it, space shoots, q ends.
+"meteors -d" plays by itself.
+
 A program locks the console with ioctl(0, DCGET_GRAPH), sets a mode by
 calling the BIOS itself, draws, and ends with ioctl(0, DCREL_GRAPH). The kernel
 then sets text mode again and restores the text. It also does so when the
@@ -79,6 +85,26 @@ its console is lost. Output on the other console waits. Saving the text takes
 8K of memory. If there is not enough, the screen is blank afterwards.
 
 The PC compatible graphics modes (INT 10h modes 4 to 6) have not been tested.
+
+Sound
+-----
+
+/dev/snd plays notes on the sound processor: four voices, or three with noise and
+other waves for effects. Programs write notes with a pitch, length, volume, attack
+and decay. Each voice has a queue of 16 and plays it in the background.
+linuxmt/snd.h describes it, and "msound" is an example:
+
+	msound			# a tune with four voices
+	msound shot boom siren jump engine
+
+One program at a time can open it. The sound stops when it closes it, exits or is
+killed. The driver also rings the bell, but not while a program has it open.
+Setting a graphics mode puts the sound processor back into the mode with four
+voices, so choose the sound mode after mg_open().
+
+Notes play about 1% lower than asked for, like the BIOS's own beeps. The stereo
+module is not used. The driver is CONFIG_CHAR_DEV_SND and takes 2K. The programs
+are not on the floppy with Nano-X, which has no room for them and mgdemo.
 
 Nano-X
 ------
@@ -187,5 +213,5 @@ makes the floppy faster. In /bootopts, for example:
 Not supported
 -------------
 
-Networking, sound other than the bell, joystick, and genlock. The mouse works
+Networking, the stereo sound module, joystick, and genlock. The mouse works
 in Nano-X only.
