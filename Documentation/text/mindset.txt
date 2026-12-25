@@ -253,9 +253,10 @@ with two pictures, and doesn't fit on the floppies:
 	nxjpeg /lib/girl1.jpg
 	nxjpeg -g /lib/earth.jpg	# in shades of gray, faster
 
-The first takes about 20 seconds in 320x200, the second 35. Only the part on the screen
-is decoded, so a window that is moved draws the rest then. "-s0" leaves out the smoothing
-of colours, which saves 2 seconds.
+A picture that is larger than the screen is shrunk to fit, and keeps its shape on a 4:3
+monitor. In 320x200 the first takes about 20 seconds and the second 45. For the full
+size, of which only the part on the screen is decoded, use "-f". A window that is moved
+draws the rest then. "-s0" leaves out the smoothing of colours.
 
 Programs disk
 -------------
