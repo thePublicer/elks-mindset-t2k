@@ -120,6 +120,9 @@ other modes, with 52 columns and 13 lines, start them with "-l".
 The mouse is expected in port B, for port A use "export MOUSE_PORT=a". On the
 emulator, port B is the default.
 
+The server asks the BIOS for the mouse about 30 times a second, and 20 times when
+it was not used for 3 seconds, which leaves more time for other programs.
+
 Hard disk
 ---------
 
