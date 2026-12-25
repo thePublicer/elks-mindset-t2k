@@ -290,8 +290,10 @@ void slip_send(unsigned char *packet, int len)
 	    break;
 	}
 	p++;
-	if (q - buf >= sizeof(buf) - 2)
+	if (q - buf >= sizeof(buf) - 2) {
 	    write(devfd, buf, q - buf);
+	    q = buf;
+	}
     }
     *q++ = END;
     write(devfd, buf, q - buf);
