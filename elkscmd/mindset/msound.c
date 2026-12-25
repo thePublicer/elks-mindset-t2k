@@ -1,7 +1,7 @@
 /*
  * msound - play a tune or a sound effect on the Mindset's sound processor
  *
- * Usage: msound                a tune with four voices
+ * Usage: msound                a tune with four voices, or six with the stereo module
  *        msound effect...      shot, boom, siren, jump or engine
  */
 #include <stdio.h>
@@ -35,17 +35,23 @@ static unsigned char upper[] = {
     C5,8, D5,8, C5,8, D5,8, C5,8, D5,8, C5,8, D5,4, C5,4
 };
 
+#define NONE    255
+
 static struct part {
     unsigned char *notes;
     int count;
     unsigned char volume, decay;
+    unsigned char mono, stereo;     /* voice, NONE if not used */
     int pos;
 } parts[] = {
-    { melody, sizeof(melody), 255, 2 },
-    { bass,   sizeof(bass),   200, 2 },
-    { middle, sizeof(middle), 90,  1 },
-    { upper,  sizeof(upper),  90,  1 }
+    { melody, sizeof(melody), 255, 2, 0, 0 },
+    { bass,   sizeof(bass),   200, 2, 1, 1 },
+    { middle, sizeof(middle), 90,  1, 2, 2 },
+    { upper,  sizeof(upper),  90,  1, 3, 6 },
+    { melody, sizeof(melody), 255, 2, NONE, 4 },
+    { bass,   sizeof(bass),   200, 2, NONE, 5 }
 };
+#define NPARTS  (sizeof(parts) / sizeof(parts[0]))
 
 static struct effect {
     char *name;
@@ -63,16 +69,19 @@ static struct effect {
 static int fd;
 
 /* the voices don't wait for each other, so give each of them only what fits */
-static void tune(void)
+static void tune(int stereo)
 {
     struct part *p;
     struct snd_note n;
-    int v, left;
+    int i, v, left;
 
     do {
         left = 0;
-        for (v = 0; v < 4; v++) {
-            p = &parts[v];
+        for (i = 0; i < NPARTS; i++) {
+            p = &parts[i];
+            v = stereo ? p->stereo : p->mono;
+            if (v == NONE)
+                continue;
             while (p->pos < p->count) {
                 memset(&n, 0, sizeof(n));
                 n.voice = v;
@@ -109,7 +118,7 @@ int main(int argc, char **argv)
         return 1;
     }
     if (argc == 1)
-        tune();
+        tune(ioctl(fd, SNDSETMODE, SND_MUSIC | SND_STEREO) == 0);
     else {
         ioctl(fd, SNDSETMODE, SND_EFFECTS);
         for (i = 1; i < argc; i++) {
