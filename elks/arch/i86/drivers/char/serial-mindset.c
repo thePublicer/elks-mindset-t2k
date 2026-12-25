@@ -5,6 +5,9 @@
  * The registers are the PC's, but on even addresses. The UART is clocked with
  * 1.5 MHz by Timer 1, and interrupts through INT0, which it shares with the
  * floppy controller and the I/O trap. See serfast-mindset.S for the handler.
+ *
+ * Written bytes are processed into a second queue, which the interrupt handler
+ * sends, so programs run on meanwhile.
  */
 #include <linuxmt/config.h>
 #include <linuxmt/sched.h>
@@ -13,6 +16,7 @@
 #include <linuxmt/ntty.h>
 #include <linuxmt/kdev_t.h>
 #include <linuxmt/termios.h>
+#include <linuxmt/heap.h>
 #include <linuxmt/debug.h>
 #include <arch/80186.h>
 #include <arch/io.h>
@@ -25,14 +29,28 @@
 
 #define DEFAULT_MCR     (UART_MCR_DTR | UART_MCR_RTS)   /* as the BIOS */
 
+/*
+ * The input queue has room for more than a SLIP packet, as nobody reads it while
+ * the BIOS works on the floppy. It is smaller when the kernel heap is short.
+ */
+#ifdef CONFIG_INET
+#define INQ_MAX         (2 * RSINQ_SIZE)
+#else
+#define INQ_MAX         RSINQ_SIZE
+#endif
+
 /* RTS flow control: hold off the sender between these input queue lengths */
-#define RTS_OFF         (3 * RSINQ_SIZE / 4)
-#define RTS_ON          (    RSINQ_SIZE / 4)
+#define RTS_OFF(q)      ((q)->size - RSINQ_SIZE / 4)
+#define RTS_ON          (RSINQ_SIZE / 4)
+
+#define TXQ_SIZE        512
 
 /* the following are used in serfast-mindset.S */
 unsigned int com1_io;               /* 0 = no module */
 struct tty *com1_tty;
 int com1_intrchar;                  /* ^C SIGINT processing */
+struct ch_queue com1_txq;           /* processed output */
+unsigned char com1_txon;            /* 1 = interrupt handler is sending com1_txq */
 unsigned long bios_int0;            /* BIOS INT0 handler */
 
 extern void asm_mindset_com1(int irq, struct pt_regs *regs);
@@ -56,6 +74,15 @@ static unsigned int divisors[] = {
     5,                          /* 14 = B19200  */
 };
 
+/* wait until the UART has sent everything */
+static void tx_drain(void)
+{
+    while (com1_txon)
+        schedule();
+    while (!(inb(REG(UART_LSR)) & UART_LSR_TEMT))
+        continue;
+}
+
 /* set speed and format from termios, an unsupported speed leaves it unchanged */
 static void update_port(void)
 {
@@ -76,6 +103,7 @@ static void update_port(void)
         newlcr |= UART_LCR_PARITY | ((cflags & PARODD) ? 0 : UART_LCR_EPAR);
 
     if (newdiv != divisor || newlcr != lcr) {
+        tx_drain();
         divisor = newdiv;
         lcr = newlcr;
         save_flags(flags);
@@ -108,29 +136,55 @@ static int INITPROC rs_probe(void)
     return 1;
 }
 
-static void putch(int c)
-{
-    while (!(inb(REG(UART_LSR)) & UART_LSR_THRE))
-        continue;
-    outb(c, REG(UART_TX));
-}
-
-/* printk console out */
+/* printk console out, busy loops, also while the interrupt handler is sending */
 void rs_conout(dev_t dev, int c)
 {
-    if (com1_io)
-        putch(c);
+    flag_t flags;
+    int done = !com1_io;
+
+    save_flags(flags);
+    while (!done) {
+        clr_irq();
+        if (inb(REG(UART_LSR)) & UART_LSR_THRE) {
+            outb(c, REG(UART_TX));
+            done = 1;
+        }
+        restore_flags(flags);
+    }
 }
 
-/* serial write - busy loops until transmit buffer available */
+/* let the interrupt handler send the queue. It stops by itself when that is empty */
+static void tx_start(void)
+{
+    flag_t flags;
+
+    save_flags(flags);
+    clr_irq();
+    if (!com1_txon && com1_txq.len) {
+        com1_txon = 1;
+        outb(UART_IER_RDI | UART_IER_THRI, REG(UART_IER));
+    }
+    restore_flags(flags);
+}
+
+/* serial write - empties the tty's queue, sleeps while there is no room */
 static int rs_write(struct tty *tty)
 {
     int i = 0;
 
     while (tty->outq.len > 0) {
-        putch(tty_outproc(tty));
+        if (com1_txq.len >= com1_txq.size) {
+            tx_start();
+            prepare_to_wait(&com1_txq.wait);
+            if (com1_txq.len > TXQ_SIZE / 2)
+                do_wait();
+            finish_wait(&com1_txq.wait);
+            continue;
+        }
+        chq_addch_nowakeup(&com1_txq, tty_outproc(tty));
         i++;
     }
+    tx_start();
     return i;
 }
 
@@ -142,8 +196,10 @@ void serial_bh(void)
 
     if (!com1_tty || !com1_tty->usecount)
         return;
+    if (com1_txq.len <= TXQ_SIZE / 2)
+        wake_up(&com1_txq.wait);
     q = &com1_tty->inq;
-    if (!rts_off && q->len >= RTS_OFF) {
+    if (!rts_off && q->len >= RTS_OFF(q)) {
         rts_off = 1;
         outb(DEFAULT_MCR & ~UART_MCR_RTS, REG(UART_MCR));
     } else if (rts_off && q->len <= RTS_ON) {
@@ -166,15 +222,18 @@ void serial_bh(void)
 static void rs_release(struct tty *tty)
 {
     debug_tty("SERIAL close %P\n");
+    if (tty->usecount == 1)
+        tx_drain();
     if (--tty->usecount == 0) {
         outb(0, REG(UART_IER));     /* the interrupt handler stays, for the BIOS */
         tty_freeq(tty);
+        heap_free(com1_txq.base);
     }
 }
 
 static int rs_open(struct tty *tty)
 {
-    int err;
+    int err, size;
 
     debug_tty("SERIAL open %P\n");
     if (!com1_io)
@@ -184,11 +243,23 @@ static int rs_open(struct tty *tty)
     if (tty->usecount++)
         return 0;
 
-    err = tty_allocq(tty, RSINQ_SIZE, RSOUTQ_SIZE);
+    for (size = INQ_MAX; ; size >>= 1) {
+        err = tty_allocq(tty, size, RSOUTQ_SIZE);
+        if (!err || size <= RSINQ_SIZE)
+            break;
+    }
+    if (!err) {
+        com1_txq.base = heap_alloc(TXQ_SIZE, HEAP_TAG_TTY);
+        if (!com1_txq.base) {
+            tty_freeq(tty);
+            err = -ENOMEM;
+        }
+    }
     if (err) {
         --tty->usecount;
         return err;
     }
+    chq_init(&com1_txq, com1_txq.base, TXQ_SIZE);
     com1_intrchar = 0;
     update_port();
 

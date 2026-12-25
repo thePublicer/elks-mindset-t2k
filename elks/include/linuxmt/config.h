@@ -113,7 +113,11 @@
 #define SETUP_PART_OFFSETHI     setupw(0x1e4)   /* partition offset high word */
 #define SYS_CAPS                0               /* no XT/AT capabilities */
 #define UTS_MACHINE             "mindset"
+#ifdef CONFIG_INET                              /* networking needs 512K anyway */
+#define SETUP_HEAPSIZE          31744
+#else
 #define SETUP_HEAPSIZE          22528           /* leave most of 256K to programs, see limits.h */
+#endif
 #define CONFIG_8018X_FCPU       6               /* 6 MHz */
 #define CONFIG_8018X_RTC        0               /* no AT-compatible RTC, see clock.c */
 #define CONFIG_8018X_INT0       0               /* INT0-INT3 all belong to the BIOS */

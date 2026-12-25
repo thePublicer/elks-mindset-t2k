@@ -4,7 +4,9 @@
 /* tunable parameters - changing these can have a large effect on kernel data size */
 
 /* kernel */
-#ifdef CONFIG_HW_MINDSET
+#if defined(CONFIG_HW_MINDSET) && defined(CONFIG_INET)
+#define MAX_TASKS       14      /* Max # processes, 512K system with network daemons */
+#elif defined(CONFIG_HW_MINDSET)
 #define MAX_TASKS       10      /* Max # processes, 256K system */
 #else
 #define MAX_TASKS       16      /* Max # processes */
