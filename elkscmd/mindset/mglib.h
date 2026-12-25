@@ -63,6 +63,7 @@ struct mg_regs {
 
 /* palette entry: monitor colour (0-15, IRGB) and TV colour (3 bits each) */
 #define MG_RGB(irgb, r, g, b)   (((unsigned)(irgb) << 12) | ((b) << 6) | ((g) << 3) | (r))
+#define MG_OPAQUE       0x0200  /* + this: covers the external video, see mg_genlock() */
 
 /* transfer modes, + MG_TRANSPARENT to skip source pixels of colour 0 */
 #define MG_COPY         0
@@ -82,6 +83,11 @@ int mg_open(int mode);          /* 0, or -1 if the screen isn't available */
 void mg_close(void);            /* back to text */
 
 void mg_palette(int border, int first, int n, unsigned int *colors);
+/*
+ * Show external video through all colours without MG_OPAQUE, so set the palette first.
+ * Only with a video source, as the display takes its timing from it. mg_close() ends it.
+ */
+void mg_genlock(int on);
 void mg_transfer(int mode);
 void mg_clip(int left, int right, int top, int bottom);
 void mg_clear(int color);

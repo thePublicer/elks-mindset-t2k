@@ -3,6 +3,7 @@
  *
  * Usage: mgdemo [mode]         modes 0-6, default all of them
  *        mgdemo -a [mode]      bouncing ball, in a mode with two buffers
+ *        mgdemo -v ...         over external video (genlock)
  *
  * Space or Enter goes on, q or ^C ends.
  */
@@ -17,6 +18,7 @@
 
 static struct termios saved;
 static volatile int stop;
+static int video;
 
 static unsigned int colors16[16] = {
     MG_RGB( 0, 0, 0, 0), MG_RGB( 1, 0, 0, 5), MG_RGB( 2, 0, 5, 0), MG_RGB( 3, 0, 5, 5),
@@ -70,10 +72,18 @@ static int keypressed(void)
 
 static int start(int mode)
 {
+    unsigned int *colors;
+    int i;
+
     if (mg_open(mode) < 0)
         return -1;
-    mg_palette(0, 0, mg.colors,
-        mg.colors == 16 ? colors16 : mg.colors == 4 ? colors4 : colors2);
+    colors = mg.colors == 16 ? colors16 : mg.colors == 4 ? colors4 : colors2;
+    if (video)
+        for (i = 1; i < mg.colors; i++)         /* 0, the background, shows it */
+            colors[i] |= MG_OPAQUE;
+    mg_palette(0, 0, mg.colors, colors);
+    if (video)
+        mg_genlock(1);
     return 0;
 }
 
@@ -168,15 +178,18 @@ int main(int argc, char **argv)
 {
     int animate = 0, mode = -1, i;
 
-    if (argc > 1 && !strcmp(argv[1], "-a")) {
-        animate = 1;
-        argc--;
-        argv++;
+    for (; argc > 1 && argv[1][0] == '-'; argc--, argv++) {
+        if (!strcmp(argv[1], "-a"))
+            animate = 1;
+        else if (!strcmp(argv[1], "-v"))
+            video = 1;
+        else
+            break;
     }
     if (argc > 1) {
         mode = atoi(argv[1]);
         if (argc > 2 || argv[1][0] < '0' || argv[1][0] > '6' || argv[1][1]) {
-            fprintf(stderr, "usage: mgdemo [-a] [mode 0-6]\n");
+            fprintf(stderr, "usage: mgdemo [-a] [-v] [mode 0-6]\n");
             return 1;
         }
     }

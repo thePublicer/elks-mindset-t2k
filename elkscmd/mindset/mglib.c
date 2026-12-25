@@ -33,6 +33,12 @@ static const struct mg_info modes[MG_MODES] = {
     { 640, 400,  2, 1, 1 },
 };
 
+/* display controller */
+#define DISP_DATA   0x8320
+#define DISP_CTRL   0x8322
+#define DISP_SYNC   0x55                /* read and write register 5 */
+#define GENLOCK     0x0200              /* there, and in the BIOS's copy */
+
 static int is_open;
 static int drawbuf;             /* buffer being drawn in, 0 or 1 */
 static unsigned int bufseg[2];
@@ -88,6 +94,19 @@ void mg_gcp_start(void)
         "out %%ax,%%dx\n\t"
         "pop %%es"
         : : "a" (0xB800), "b" (0x7D74), "d" (GCP_START) : "cc", "memory");
+}
+
+static unsigned int inport(unsigned int port)
+{
+    unsigned int v;
+
+    __asm__ volatile ("in %%dx,%%ax" : "=a" (v) : "d" (port));
+    return v;
+}
+
+static void outport(unsigned int port, unsigned int v)
+{
+    __asm__ volatile ("out %%ax,%%dx" : : "a" (v), "d" (port));
 }
 
 static void set_drawbuf(int n)
@@ -221,6 +240,25 @@ void mg_palette(int border, int first, int n, unsigned int *colors)
     r.si = r.di = 0;
     r.es = dseg();
     mg_int(&r);
+}
+
+void mg_genlock(int on)
+{
+    unsigned int __far *flags = (unsigned int __far *)0x00400015;  /* BIOS's copy */
+    unsigned int ctrl, v;
+
+    __asm__ volatile ("cli");           /* the display interrupt uses these, too */
+    ctrl = inport(DISP_CTRL);
+    outport(DISP_CTRL, (ctrl & 0xEF88) | DISP_SYNC);
+    v = inport(DISP_DATA) & ~GENLOCK;
+    *flags &= ~GENLOCK;
+    if (on) {
+        v |= GENLOCK;
+        *flags |= GENLOCK;
+    }
+    outport(DISP_DATA, v);
+    outport(DISP_CTRL, ctrl);
+    __asm__ volatile ("sti");
 }
 
 void mg_transfer(int mode)
