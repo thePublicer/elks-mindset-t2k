@@ -49,8 +49,12 @@ power on. Speeds up to 19200 baud work, the UART's clock doesn't allow faster
 ones. 4800, 9600 and 19200 are really 2.3% slower, as with the BIOS.
 
 The UART has no FIFO and the machine is often slower than the line, so RTS is
-dropped while the 1K input queue is nearly full. Use RTS/CTS handshaking on the
-other end for anything longer than typing. CTS is not checked when sending.
+dropped while the 1K input queue (2K with networking) is nearly full. Use RTS/CTS
+handshaking on the other end for anything longer than typing. CTS is not checked when
+sending. Sending works in the background, with a queue of 512 bytes.
+
+The hard disk BIOS stops the CPU for longer than a byte takes at 19200 baud, so use
+9600 to receive data while the hard disk works.
 
 For a login on the serial line as well as the screen, uncomment "3" in
 /bootopts. "console=ttyS0,9600" there sends the kernel messages to it.
@@ -58,6 +62,59 @@ For a login on the serial line as well as the screen, uncomment "3" in
 On the emulator, this connects ttyS0 to TCP port 2323:
 
 	./mindset.sh --rs232 tcp:2323
+
+Networking
+----------
+
+TCP/IP runs over the RS-232 module with SLIP, the only network device there is. It
+needs 512K. This floppy has ktcp, telnet, ping, urlget, nslookup, nc, netstat and
+the servers telnetd, ftpd and httpd, but not the disk utilities, graphics and games:
+
+	cp mindset-net.config .config
+	make kclean; make all	# image/fd360.img
+
+The other end of the line can be slipgw.py on a Mac, Linux or other Unix computer with
+Python 3. It needs no SLIP driver and no root. ELKS can then connect to the Internet, and
+to that computer as 10.0.2.2. With the emulator:
+
+	./mindset.sh --rs232 tcp:2323 --rs232-baud 19200
+	./slipgw.py tcp:2323		# in another terminal
+
+or with a real serial port, not tried yet:
+
+	./slipgw.py /dev/tty.usbserial-1 -b 19200
+
+Then log in to ELKS and type:
+
+	net start slip			# starts telnetd and ftpd, too
+	ping 10.0.2.2
+	urlget http://10.0.2.2:8000/file >file	# from "python3 -m http.server"
+
+"net=slip" in /bootopts starts it with the system. To connect from the computer to
+ELKS, name the ports when starting slipgw.py. This one is for telnet and FTP:
+
+	./slipgw.py tcp:2323 -f 2300:23 -f 2100:21 -f 49152-49159
+	telnet 127.0.0.1 2300
+	curl --ftp-skip-pasv-ip -u root: -T file ftp://127.0.0.1:2100//tmp/file
+
+Only this computer itself can use these ports. root has no password, and passwd is only
+on the hard disk image, so don't connect ELKS to an open network in another way.
+
+ELKS is 10.0.2.15, unless LOCALIP says otherwise in /bootopts. The speed and the
+servers are in /etc/net.cfg. The floppy uses 19200 baud and the hard disk image 9600,
+which --rs232-baud or -b must match: "net start slip 9600" sets it by hand. slipgw.py
+has one packet at a time on its way to ELKS, because the emulator ignores RTS. A Linux
+computer can use slattach.sh instead, with the speed changed there.
+
+19200 baud is about 1.8K a second. Files go out at about 0.8K and come in at 1K or more,
+the rest is spent by the 6 MHz CPU. A web page over HTTPS can't be read, there is no
+encryption.
+
+mindset-nanox.config has the network in its kernel, too, but the floppy has no room for
+the programs. The hard disk image has both. Nano-X leaves no memory for the servers,
+so start the network without them before Nano-X, and use telnet and the others in nxterm:
+
+	net start -d slip
 
 Graphics
 --------
@@ -224,5 +281,5 @@ makes the floppy faster. In /bootopts, for example:
 Not supported
 -------------
 
-Networking and genlock. The mouse works in Nano-X
+Genlock, and networking other than SLIP. The mouse works in Nano-X
 only, the joystick in programs that use mg_joystick().
