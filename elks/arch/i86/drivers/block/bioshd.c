@@ -108,6 +108,13 @@ static void BFPROC set_cache_invalid(void)
 }
 
 #ifdef CONFIG_BLK_DEV_BFD
+#ifdef CONFIG_HW_MINDSET
+/* disk status at 40:41 */
+#define BIOS_NOMARK     0x02            /* no address mark found */
+#define BIOS_TIMEOUT    0x80
+static unsigned char read_status;       /* of the last failed read_sector */
+#endif
+
 static int BFPROC read_sector(int drive, int cylinder, int sector)
 {
     int count = 2;              /* one retry on probe or boot sector read */
@@ -123,12 +130,16 @@ static int BFPROC read_sector(int drive, int cylinder, int sector)
         bios_set_ddpt(36);      /* set to large value to avoid BIOS issues*/
         if (!bios_disk_rw(BIOSHD_READ, 1, drive, cylinder, 0, sector, DMASEG, 0, drivep))
             return 0;           /* everything is OK */
+#ifdef CONFIG_HW_MINDSET
+        read_status = peekb(0x41, 0x40);
+#endif
         bios_disk_reset(drive);
     } while (--count > 0);
     return 1;                   /* error */
 }
 
-static void BFPROC probe_floppy(int target, struct hd_struct *hdp)
+/* returns nonzero if there is no disk in drive B, or it isn't formatted */
+static int BFPROC probe_floppy(int target, struct hd_struct *hdp)
 {
     /* Check for disk type */
 
@@ -207,6 +218,14 @@ static void BFPROC probe_floppy(int target, struct hd_struct *hdp)
                 goto got_geom;
             }
         }
+#ifdef CONFIG_HW_MINDSET
+        else if (target == 1 &&
+                 (read_status == BIOS_NOMARK || read_status == BIOS_TIMEOUT)) {
+            /* drive B is optional, and more reads take long and print errors */
+            printk("fd1: no disk\n");
+            return 1;
+        }
+#endif
 #if DEBUG_PROBE
         else {
             printk("fd: can't read boot sector\n");
@@ -309,6 +328,7 @@ static void BFPROC probe_floppy(int target, struct hd_struct *hdp)
         hdp->nr_sects = ((sector_t)(drivep->sectors * drivep->heads)) *
                         ((sector_t)drivep->cylinders);
     }
+    return 0;
 }
 #endif /* CONFIG_BLK_DEV_BFD*/
 
@@ -331,7 +351,10 @@ static int bioshd_open(struct inode *inode, struct file *filp)
 
     if (++access_count[target] == 1) {
 #ifdef CONFIG_BLK_DEV_BFD
-        probe_floppy(target, hdp);      /* probe only on initial open */
+        if (probe_floppy(target, hdp)) {        /* probe only on initial open */
+            access_count[target] = 0;
+            return -ENXIO;
+        }
 #endif
     }
     if (mbr_modified && target < DRIVE_FD0) {
