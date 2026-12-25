@@ -101,7 +101,7 @@ is not compressed on the floppy, as it takes 25 seconds more to decompress.
 The server uses the graphics chip (GCP) to fill areas, scroll and move windows.
 It works the chip and the palette directly, not through the graphics BIOS (INT
 EFh). Only the mode is set by the BIOS, which otherwise goes on drawing text.
-Text is still drawn by the CPU and takes most of the time in a terminal.
+Text is drawn by the CPU, a word at a time.
 
 The screen is 320x200 with 16 colours unless MODE says otherwise. Set it before
 the first program starts the server, or in /bootopts:
@@ -112,6 +112,10 @@ the first program starts the server, or in /bootopts:
 Both have room for a terminal of 80 columns, 640x200 with fewer lines. 640x400
 is interlaced and may flicker on a real monitor. To change the mode, click
 "quit" and start again.
+
+In 320x200 the terminals, nxterm and tmterm, use a small font of 4x8 pixels, for
+79 columns and 21 lines. It has only ASCII characters. For the larger font of the
+other modes, with 52 columns and 13 lines, start them with "-l".
 
 The mouse is expected in port B, for port A use "export MOUSE_PORT=a". On the
 emulator, port B is the default.
