@@ -67,6 +67,9 @@ ifdef CONFIG_APPS_COMPRESS
 	awk /`echo ":nocomp" | tr -d ' '`/{print} $(TOPDIR)/elkscmd/Applications | sed '/^#/d' | sed 's#.*/##g' | cut -d" " -f 1 | sed 's#\(^.*\)#/\1/d#' > Nocomp
 ifdef CONFIG_HW_MINDSET
 	echo '/^nano-x$$/d' >> Nocomp	# takes 25 seconds to decompress
+ifneq ($(findstring :pdisk,$(CONFIG_APP_TAGS)),)
+	printf '%s\n' '/^vi$$/d' '/^basic$$/d' >> Nocomp	# there is room
+endif
 endif
 	ls $(DESTDIR)/bin | sed -f Nocomp > Filelist
 	cd $(DESTDIR)/bin; xargs -P $$(getconf _NPROCESSORS_ONLN) -n1 elks-compress < $(TOPDIR)/image/Filelist
@@ -79,6 +82,18 @@ ifdef CONFIG_IMG_BOOT
 	install $(ELKS_DIR)/arch/i86/boot/Image $(DESTDIR)/linux
 endif
 ifdef CONFIG_HW_MINDSET
+ifdef CONFIG_IMG_BOOT
+	mkdir -p $(DESTDIR)/usr
+ifndef CONFIG_APPS_HD
+	# use a second disk with programs, if there is one in drive B
+	printf '%s\n' '# programs disk in floppy B' \
+		'if mount -t minix -o ro /dev/fd1 /usr 2>/dev/null; then' \
+		'	if test ! -d /usr/bin -o -f /usr/linux; then umount /usr; fi' 'fi' >> $(DESTDIR)/etc/mount.cfg
+endif
+endif
+ifneq ($(findstring :360n,$(CONFIG_APP_TAGS)),)
+	-rm $(DESTDIR)/bin/sys		# makeboot and mkfs aren't there
+endif
 	# The network is a SLIP line on the RS-232 module, without DHCP. The hard disk BIOS
 	# stops the CPU for longer than a byte takes at 19200 baud, the highest speed.
 	if test -f $(DESTDIR)/etc/net.cfg; then \

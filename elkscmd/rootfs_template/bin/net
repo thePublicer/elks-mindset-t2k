@@ -13,7 +13,11 @@
 #set -x
 
 # read net configuration file
-source /etc/net.cfg
+if test -f /etc/net.cfg; then
+	source /etc/net.cfg
+else
+	source /usr/etc/net.cfg		# on a programs disk
+fi
 
 usage()
 {

@@ -182,7 +182,8 @@ ifndef CONFIG_SYS_NO_BININIT
 endif
 
 ifdef CONFIG_HW_MINDSET
-ifeq ($(findstring :360n,$(TAGS))$(findstring :360t,$(TAGS)),)	# no room with Nano-X or networking
+# no room with Nano-X or networking, and the second disks have tags of their own
+ifeq ($(findstring :360n,$(TAGS))$(findstring :360t,$(TAGS))$(findstring disk|,$(CONFIG_APP_TAGS)),)
 	TAGS += :mindset|
 endif
 endif

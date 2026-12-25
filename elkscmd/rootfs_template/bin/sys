@@ -46,6 +46,7 @@ create_directories()
 	mkdir -p $MNT/mnt
 	mkdir -p $MNT/tmp
 	mkdir -p $MNT/root
+	if test -d /usr; then mkdir -p $MNT/usr; fi
 }
 
 copy_bin_files()

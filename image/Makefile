@@ -236,6 +236,38 @@ hd10mbr-mindset:
 	rm hd10-mindset.img
 	setboot hd10mbr-mindset.img -P17,4,305 -Sm $(HD_MBR_BOOT)
 
+# Second 360K disks with more programs for the Mindset, for drive B. The system mounts
+# them on /usr: programs.img, and nanox-programs.img for the floppy with Nano-X
+programs:
+	$(MAKE) programs-disk
+	$(MAKE) nanox-programs-disk
+
+programs-disk:
+	rm -rf Template
+	mkdir -p Template/bin Template/etc Template/tmp
+	$(MAKE) disk2 DISK2=programs DISK2_TAG=:pdisk
+
+nanox-programs-disk:
+	rm -rf Template
+	mkdir -p Template/bin Template/etc Template/tmp
+	cp $(TOPDIR)/elkscmd/rootfs_template/bin/net Template/bin
+	cp $(TOPDIR)/elkscmd/rootfs_template/etc/net.cfg Template/etc
+	$(MAKE) disk2 DISK2=nanox-programs DISK2_TAG=:ndisk
+
+.PHONY: programs programs-disk nanox-programs-disk disk2
+
+disk2:
+	echo CONFIG_APP_TAGS=\"$(DISK2_TAG)\|\"	> Config
+	echo CONFIG_IMG_FD360=y		>> Config
+	echo CONFIG_IMG_MINIX=y		>> Config
+	echo CONFIG_SYS_NO_BININIT=y	>> Config
+	echo CONFIG_APPS_COMPRESS=y	>> Config
+	echo CONFIG_HW_MINDSET=y	>> Config
+	$(MAKE) -f Make.image "CONFIG=$(TOPDIR)/image/Config" NAME=$(DISK2) \
+		TEMPLATE_DIR=$(TOPDIR)/image/Template
+	setboot $(DISK2).img -B9,2,40 $(TOPDIR)/bootblocks/minix.bin
+	rm -rf Config Template
+
 # Clean target
 
 clean:
