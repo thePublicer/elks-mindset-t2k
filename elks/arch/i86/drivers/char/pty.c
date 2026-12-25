@@ -17,6 +17,47 @@
 
 #ifdef CONFIG_PSEUDO_TTY
 
+/* window sizes, set by the master and 0 before that */
+static struct winsize winsizes[NR_PTYS];
+
+static int pty_winsize(struct tty *tty, int cmd, char *arg)
+{
+    struct winsize *ws = &winsizes[tty->minor - PTY_MINOR_OFFSET];
+    struct winsize new;
+    int ret;
+
+    switch (cmd) {
+    case TIOCGWINSZ:
+	if (!ws->ws_col)
+	    return -EINVAL;
+	return verified_memcpy_tofs(arg, ws, sizeof(struct winsize));
+    case TIOCSWINSZ:
+	ret = verified_memcpy_fromfs(&new, arg, sizeof(struct winsize));
+	if (ret == 0 && (new.ws_row != ws->ws_row || new.ws_col != ws->ws_col)) {
+	    *ws = new;
+	    kill_pg(tty->pgrp, SIGWINCH, 1);
+	}
+	return ret;
+    }
+    return -EINVAL;
+}
+
+/* /dev/ptyp0 master ioctl */
+static int pty_ioctl(struct inode *inode, struct file *file, int cmd, char *arg)
+{
+    struct tty *tty = determine_tty(inode->i_rdev);
+
+    return tty? pty_winsize(tty, cmd, arg): -EINVAL;
+}
+
+/* /dev/ttyp0 slave ioctl, after common handling */
+static int ttyp_ioctl(struct tty *tty, int cmd, char *arg)
+{
+    if (cmd == TCSETS || cmd == TCSETSW || cmd == TCSETSF)
+	return 0;
+    return pty_winsize(tty, cmd, arg);
+}
+
 /* /dev/ptyp0 master (PTY) open */
 int pty_open(struct inode *inode, struct file *file)
 {
@@ -26,10 +67,13 @@ int pty_open(struct inode *inode, struct file *file)
 	debug("pty open fail NODEV\n");
 	return -ENODEV;
     }
+    if ((unsigned)tty->minor - PTY_MINOR_OFFSET >= NR_PTYS)
+	return -ENODEV;			/* no pseudo terminal */
     if (tty->flags & TTY_OPEN) {
 	debug("pty open fail BUSY\n");
 	return -EBUSY;
     }
+    winsizes[tty->minor - PTY_MINOR_OFFSET].ws_col = 0;	/* not that of the last user */
     return 0;
 }
 
@@ -163,7 +207,7 @@ static struct file_operations pty_fops = {
     pty_write,
     NULL,
     pty_select,			/* Select - needs doing */
-    NULL,			/* ioctl */
+    pty_ioctl,
     pty_open,
     pty_release
 };
@@ -174,7 +218,7 @@ struct tty_ops ttyp_ops = {
     ttyp_release,
     ttyp_write,
     NULL,
-    NULL,			/* ioctl*/
+    ttyp_ioctl,
     NULL                        /* conout */
 };
 
