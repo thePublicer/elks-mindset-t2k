@@ -497,10 +497,10 @@ static int getCursorPosition(int ifd, int ofd) {
  * if it fails. */
 static int getColumns(int ifd, int ofd)
 {
-#if DYNAMIC_LINELEN
     struct winsize ws;
 
     if (ioctl(1, TIOCGWINSZ, &ws) == -1 || ws.ws_col == 0) {
+#if DYNAMIC_LINELEN
         /* ioctl() failed. Try to query the terminal itself. */
         int start;
         static int cols = 0;
@@ -527,13 +527,11 @@ static int getColumns(int ifd, int ofd)
             }
         }
         return cols;
-    } else {
-        return ws.ws_col;
-    }
-
 failed:
 #endif /* DYNAMIC_LINELEN*/
-    return 80;
+        return 80;
+    }
+    return ws.ws_col;
 }
 
 /* Clear the screen. Used to handle ctrl+l */

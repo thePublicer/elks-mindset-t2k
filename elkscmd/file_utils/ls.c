@@ -39,6 +39,8 @@
 #include <stdlib.h>
 #include <sys/types.h>
 #include <sys/stat.h>
+#include <sys/ioctl.h>
+#include <termios.h>
 #include <dirent.h>
 #include <unistd.h>
 #include <stdlib.h>
@@ -432,8 +434,11 @@ static void setfmt(struct stack *pstack, int flags)
         }
         maxlen += 2;
         maxlen2 = flags & LSF_INODE? maxlen + 6: maxlen;
-        char *p = getenv("COLUMNS");    /* set by nxterm on small screens */
-        cols = p ? atoi(p) : 0;
+        struct winsize ws;              /* set by nxterm */
+        char *p;
+        cols = ioctl(1, TIOCGWINSZ, &ws) == 0 ? ws.ws_col : 0;
+        if (cols <= 0 && (p = getenv("COLUMNS")))
+            cols = atoi(p);
         if (cols <= 0) cols = COLS;
         cols = (cols - 1) / maxlen2;
         sprintf (fmt, "%%-%d.%ds", maxlen, maxlen);
