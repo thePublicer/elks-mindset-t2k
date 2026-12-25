@@ -247,6 +247,16 @@ The World map, nxworld, needs /lib/nxworld.map. With /lib/nxworld.idx, too, it o
 in 4 seconds instead of 18, and zooms faster. That file is made from the map by
 src/demos/nanox/mkworld.c in the Microwindows repository.
 
+nxjpeg shows JPEG pictures, but not progressive ones. It is on the hard disk image,
+with two pictures, and doesn't fit on the floppies:
+
+	nxjpeg /lib/girl1.jpg
+	nxjpeg -g /lib/earth.jpg	# in shades of gray, faster
+
+The first takes about 20 seconds in 320x200, the second 35. Only the part on the screen
+is decoded, so a window that is moved draws the rest then. "-s0" leaves out the smoothing
+of colours, which saves 2 seconds.
+
 Programs disk
 -------------
 
