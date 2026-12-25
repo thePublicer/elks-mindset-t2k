@@ -1,13 +1,20 @@
 #ifndef MGLIB_H
 #define MGLIB_H
 /*
- * Small library for the Mindset's own graphics modes, on top of the graphics
- * BIOS (INT EFh). The drawing itself is done by the graphics coprocessor.
+ * Small library for the Mindset's own graphics modes. The graphics BIOS (INT EFh)
+ * sets the mode, the palette and the buffers, all drawing is done directly with the
+ * graphics coprocessor.
  *
- * Coordinates are in pixels from the top left. Colours are palette entries.
- * Calls can return before the drawing is finished, and the coprocessor or the
- * BIOS may still be reading the arrays passed to them: call mg_wait() before
- * changing one or before touching the frame buffer.
+ * Coordinates are in pixels from the top left. Colours are palette entries. What is
+ * outside of the clipping rectangle is not drawn, but keep coordinates and sizes of
+ * lines, polygons and circles below 8000. mg_open() and mg_flip() reset the rectangle
+ * to the whole screen.
+ *
+ * Calls can return before the drawing is finished: call mg_wait() before touching the
+ * frame buffer. Arrays passed to them are not used any more after the call.
+ *
+ * mg_transfer() is only for the library. When drawing with the BIOS through mg_int(),
+ * call mg_wait() first, and set its transfer mode with function 02h.
  */
 
 /* modes: width, height, colours. The first three can flip between two buffers */
@@ -36,12 +43,6 @@ struct mg_box {
     unsigned int pattern;       /* 16 bits of pixels, see mg_fill() */
     int x, y;
     int width, height;
-};
-
-struct mg_ellipse {
-    int x, y;                   /* centre */
-    int rx, ry;                 /* radius */
-    int bx, by, ex, ey;         /* begin and end of a sector, 0 for all of it */
 };
 
 struct mg_regs {
