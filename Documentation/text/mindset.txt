@@ -75,6 +75,11 @@ colour, or on anything but that colour. "meteors" is a small game that uses them
 with sound. The arrow keys move the ship, down stops it, space shoots, q ends.
 "meteors -d" plays by itself.
 
+It can be played with a joystick, too, in either port. Holding the button keeps
+shooting. Programs read a joystick with mg_joystick() (mgjoy.c), which asks the
+BIOS (INT EEh AH=1Fh). A mouse in the port only gives its buttons. On the emulator
+the joystick is in port A and the mouse in port B.
+
 A program locks the console with ioctl(0, DCGET_GRAPH), sets a mode by
 calling the BIOS itself, draws, and ends with ioctl(0, DCREL_GRAPH). The kernel
 then sets text mode again and restores the text. It also does so when the
@@ -213,5 +218,5 @@ makes the floppy faster. In /bootopts, for example:
 Not supported
 -------------
 
-Networking, the stereo sound module, joystick, and genlock. The mouse works
-in Nano-X only.
+Networking, the stereo sound module, and genlock. The mouse works in Nano-X
+only, the joystick in programs that use mg_joystick().
