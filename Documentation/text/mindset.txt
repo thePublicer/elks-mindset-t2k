@@ -63,12 +63,14 @@ Graphics
 --------
 
 Programs can use the Mindset's own graphics modes, up to 320x200 in 16 colours
-or 640x400 in 2, through the graphics BIOS (INT EFh). Try "mgdemo", "mgdemo 2"
-or "mgdemo -a". elkscmd/mindset has the demo and the library it uses, mglib.h
-describes the calls.
+or 640x400 in 2. Try "mgdemo", "mgdemo 2" or "mgdemo -a". elkscmd/mindset has the
+demo and the library it uses, mglib.h describes the calls. The library sets the
+mode and the palette with the graphics BIOS (INT EFh) and draws with the graphics
+chip (GCP) directly. The pictures are the same as with the BIOS, except polygons and
+discs in transfer mode XOR, where the BIOS inverts some pixels twice.
 
-A program locks the console with ioctl(0, DCGET_GRAPH), sets a mode and draws
-by calling the BIOS itself, and ends with ioctl(0, DCREL_GRAPH). The kernel
+A program locks the console with ioctl(0, DCGET_GRAPH), sets a mode by
+calling the BIOS itself, draws, and ends with ioctl(0, DCREL_GRAPH). The kernel
 then sets text mode again and restores the text. It also does so when the
 program exits or is killed without the second call (console-bios.c).
 
@@ -116,6 +118,10 @@ is interlaced and may flicker on a real monitor. To change the mode, click
 In 320x200 the terminals, nxterm and tmterm, use a small font of 4x8 pixels, for
 79 columns and 21 lines. It has only ASCII characters. For the larger font of the
 other modes, with 52 columns and 13 lines, start them with "-l".
+
+To copy text in nxterm, drag over it with the left button. The right button pastes it
+as if it were typed, also in another nxterm. Any key stops a long paste. The text is
+kept in /tmp/clipboard, or only in that nxterm when the disk is full.
 
 The mouse is expected in port B, for port A use "export MOUSE_PORT=a". On the
 emulator, port B is the default.
