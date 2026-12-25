@@ -108,6 +108,20 @@ void mg_grab(int x, int y, struct mg_sprite *s);        /* copy from the screen 
 void mg_detect(int what, int color);
 int mg_hit(void);
 
+/* bits of mg_joystick() */
+#define MG_UP           0x01
+#define MG_DOWN         0x02
+#define MG_LEFT         0x04
+#define MG_RIGHT        0x08
+#define MG_BUTTON1      0x10
+#define MG_BUTTON2      0x20
+
+/*
+ * What is pressed on the joystick in port A (0) or B (1), 0 without one. Of a mouse, only
+ * the buttons. Works without mg_open(), too.
+ */
+int mg_joystick(int port);
+
 void mg_int(struct mg_regs *r); /* any other BIOS call */
 
 #endif

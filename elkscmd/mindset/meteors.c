@@ -4,8 +4,10 @@
  * Usage: meteors [-d]          -d plays by itself
  *
  * Left and right arrow, or j and l, move the ship, down or k stops it. Space shoots,
- * q or ^C ends. The graphics chip draws the sprites and finds the collisions: shots and
- * the ship are drawn after the meteors, and hit if a pixel lands on the meteors' colour.
+ * q or ^C ends. Or use a joystick in either port, holding its button keeps shooting.
+ *
+ * The graphics chip draws the sprites and finds the collisions: shots and the ship are
+ * drawn after the meteors, and hit if a pixel lands on the meteors' colour.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -25,6 +27,7 @@
 #define NSTARS      24
 #define SHIPY       172
 #define BLAST       12          /* frames an explosion is shown */
+#define REPEAT      8           /* frames between shots while the button is held */
 
 /* colours */
 #define SHIP        1
@@ -198,6 +201,12 @@ static int key(void)
     return 0;
 }
 
+/* both joysticks */
+static int joystick(void)
+{
+    return mg_joystick(0) | mg_joystick(1);
+}
+
 static void new_meteor(struct meteor *m, int level)
 {
     m->s = (rand() & 3) ? &big : &small;
@@ -245,6 +254,7 @@ static int game(void)
     struct meteor *m;
     int x = (mg.width - ship.width) / 2, dir = 0;
     int score = 0, lives = 3, safe = 60, i, c;
+    int joy, lastjoy = 0, wait = REPEAT;        /* the button may still be held */
     char text[32];
 
     memset(meteors, 0, sizeof(meteors));
@@ -261,6 +271,22 @@ static int game(void)
                 dir = 0;
             else if (c == ' ')
                 fire(x);
+        }
+        joy = joystick();
+        if (joy & MG_LEFT)
+            dir = -4;
+        else if (joy & MG_RIGHT)
+            dir = 4;
+        else if (lastjoy & (MG_LEFT | MG_RIGHT))
+            dir = 0;            /* let go */
+        lastjoy = joy;
+        if (wait)
+            wait--;
+        if (!(joy & (MG_BUTTON1 | MG_BUTTON2)))
+            wait = 0;
+        else if (!wait) {
+            fire(x);
+            wait = REPEAT;
         }
         if (demo) {
             m = hit_meteor(x + ship.width / 2, SHIPY);
@@ -350,7 +376,7 @@ static int game(void)
 int main(int argc, char **argv)
 {
     struct termios t;
-    int score = -1, i, c;
+    int score = -1, i, c, held;
     char text[32];
 
     if (argc == 2 && !strcmp(argv[1], "-d"))
@@ -396,13 +422,18 @@ int main(int argc, char **argv)
         play(&crash_note);
         mg_clear(0);
         sprintf(text, "Game over, score %d", score);
-        mg_text(80, 80, text, LIGHT);
-        mg_text(80, 100, "Space plays again, q ends", SHIP);
+        mg_text(16, 80, text, LIGHT);
+        mg_text(16, 100, "Space or button plays again, q ends", SHIP);
         mg_flip();
+        held = 1;               /* wait until the button is let go first */
         do {
             if (!keypressed())
                 usleep(50000L);
             c = key();
+            if (!(joystick() & (MG_BUTTON1 | MG_BUTTON2)))
+                held = 0;
+            else if (!held)
+                c = ' ';
         } while (c != ' ' && c != 'q' && !stop);
         if (c == 'q')
             break;

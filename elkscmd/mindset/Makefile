@@ -13,13 +13,13 @@ all: $(PRGS)
 mgdemo: mgdemo.o $(MGLIB)
 	$(LD) $(LDFLAGS) -o $@ $^ $(LDLIBS)
 
-meteors: meteors.o mgsprite.o $(MGLIB)
+meteors: meteors.o mgsprite.o mgjoy.o $(MGLIB)
 	$(LD) $(LDFLAGS) -o $@ $^ $(LDLIBS)
 
 msound: msound.o
 	$(LD) $(LDFLAGS) -o $@ $^ $(LDLIBS)
 
-mgdemo.o meteors.o mglib.o mgsprite.o: mglib.h
+mgdemo.o meteors.o mglib.o mgsprite.o mgjoy.o: mglib.h
 mglib.o mgsprite.o: mgcp.h
 
 install: $(PRGS)
