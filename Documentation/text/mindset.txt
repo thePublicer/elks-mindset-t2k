@@ -111,7 +111,7 @@ the rest is spent by the 6 MHz CPU. A web page over HTTPS can't be read, there i
 encryption.
 
 mindset-nanox.config has the network in its kernel, too, but the floppy has no room for
-the programs. The hard disk image has both. Nano-X leaves no memory for the servers,
+the programs. They are on its programs disk, see below, and the hard disk image has both. Nano-X leaves no memory for the servers,
 so start the network without them before Nano-X, and use telnet and the others in nxterm:
 
 	net start -d slip
@@ -175,8 +175,8 @@ SND_STEREO, which gives it four more voices, or three for effects. "msound" does
 To try it on the emulator, start that with --stereo.
 
 Notes play about 1% lower than asked for, like the BIOS's own beeps. The driver is
-CONFIG_CHAR_DEV_SND and takes 3K. The programs are not on the floppy with Nano-X,
-which has no room for them and mgdemo.
+CONFIG_CHAR_DEV_SND and takes 3K. The programs are not on the floppies with Nano-X
+or networking, which have no room for them and mgdemo, but on the programs disk.
 
 Nano-X
 ------
@@ -192,7 +192,7 @@ buildext.sh gets and builds in extapps/. Its libraries come from the first
 	make image		# image/fd360.img, now with Nano-X
 
 Log in and type "nxstart" for a menu with the clock, terminal, Tetris and
-Landmine, and more programs on a hard disk. Click "quit" in it to return to
+Landmine, and more programs on a hard disk or with the programs disk. Click "quit" in it to return to
 text. Programs also start by name, but without "&" if they use the keyboard,
 as the shell would read it too. The first program starts the server, nano-x,
 which takes about 15 seconds from a floppy and 5 from a hard disk. The server
@@ -246,6 +246,38 @@ it was not used for 3 seconds, which leaves more time for other programs.
 The World map, nxworld, needs /lib/nxworld.map. With /lib/nxworld.idx, too, it opens
 in 4 seconds instead of 18, and zooms faster. That file is made from the map by
 src/demos/nanox/mkworld.c in the Microwindows repository.
+
+Programs disk
+-------------
+
+On a machine with two drives, a second floppy in drive B can have more programs.
+There are two, made after "make all" (and after buildext.sh for the second):
+
+	make -C image programs
+
+	programs.img		for mindset.config and mindset-net.config: vi,
+				basic, fm, tar, find, sort, diff, sed, ftp and other
+				tools, the games tetris, invaders and meteors, mgdemo
+				and msound
+	nanox-programs.img	for mindset-nanox.config: world, calculator, editor
+				and tmterm, which nxstart then has in its menu, and
+				the network programs, with "net", edit and some tools
+
+	IMAGE_B=image/programs.img ./mindset.sh		# on the emulator
+
+If the disk is in drive B at the start, /etc/mount.cfg mounts it on /usr, and its
+programs start by name, as /usr/bin is in the PATH. Without a disk there, the start
+goes on after "fd1: no disk". An ELKS system disk in drive B is not mounted. To put a
+disk in later, or to change it:
+
+	umount /usr		# if there was one, and no program of it runs
+	mount -o ro /dev/fd1 /usr
+
+It is mounted read only, so nothing is lost if it is taken out, but programs on it
+can't start or go on without it. In 256K, vi, basic and tar don't fit.
+
+The programs on both disks have the tags :pdisk and :ndisk in elkscmd/Applications
+and ExtApplications. vi and basic are not compressed, they start faster like that.
 
 Hard disk
 ---------
