@@ -39,6 +39,12 @@ char *get_tdout_buf(void)
     return (char *)tdout_buf;
 }
 
+/* give the buffer back without sending it */
+void free_tdout_buf(void)
+{
+    up(&bufout_sem);
+}
+
 static size_t tcpdev_read(struct inode *inode, struct file *filp, char *data,
                        unsigned int len)
 {
@@ -161,6 +167,7 @@ static void tcpdev_release(struct inode *inode, struct file *file)
     /* reset semaphores in case ktcp was killed while they were locked */
     bufin_sem = bufout_sem = 0;
     tcpdev_inuse = 0;
+    wake_up((void *)&bufout_sem);       /* see inet_unaccept */
 }
 
 static struct file_operations tcpdev_fops = {

@@ -22,6 +22,7 @@
 #define TDC_CONNECT	3
 #define TDC_LISTEN	4
 #define TDC_RELEASE	5
+#define TDC_UNACCEPT	6	/* accept interrupted, uses tdb_accept */
 #define TDC_READ	8
 #define TDC_WRITE	9
 

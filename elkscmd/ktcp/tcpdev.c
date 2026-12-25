@@ -182,6 +182,38 @@ static void tcpdev_accept(void)
     accept_ret.locaddr = cb->localaddr;
     accept_ret.locport = htons(cb->localport);
     write(tcpdevfd, &accept_ret, sizeof(accept_ret));
+
+    /* the new sock hasn't been told of what was received before */
+    cb->bytes_notified = 0;
+    if (cb->state == TS_CLOSE_WAIT && cb->bytes_to_push <= 0)
+	notify_sock(cb->sock, TDT_CHG_STATE, SS_DISCONNECTING);
+}
+
+/*
+ * Accept was interrupted by a signal, the kernel is about to free newsock. If it was
+ * already given a connection, keep that for the next accept.
+ */
+static void tcpdev_unaccept(void)
+{
+    struct tdb_accept *db = (struct tdb_accept *)sbuf; /* read from sbuf*/
+    struct tcpcb_list_s *n = tcpcb_find_by_sock(db->sock);
+    struct tcpcb_list_s *newn;
+
+    if (!n || n->tcpcb.state != TS_LISTEN)
+	return;
+    if (n->tcpcb.newsock == db->newsock) {
+	n->tcpcb.newsock = 0;
+	return;
+    }
+    newn = tcpcb_find_by_sock(db->newsock);
+    /* not a closing connection, whose sock had the same address */
+    if (newn && (newn->tcpcb.state == TS_SYN_RECEIVED || newn->tcpcb.state == TS_ESTABLISHED
+	      || newn->tcpcb.state == TS_CLOSE_WAIT)) {
+	debug_accept("tcpdev unaccept: sock[%p] newsock[%p]\n", db->sock, db->newsock);
+	newn->tcpcb.unaccepted = 1;
+	newn->tcpcb.sock = db->sock;	/* as in tcp_listen */
+	newn->tcpcb.newsock = db->sock;
+    }
 }
 
 void tcpdev_notify_accept(struct tcpcb_s *cb)
@@ -521,6 +553,10 @@ void tcpdev_process(void)
 	case TDC_ACCEPT:
 	    debug_tcpdev("tcpdev_accept\n");
 	    tcpdev_accept();
+	    break;
+	case TDC_UNACCEPT:
+	    debug_tcpdev("tcpdev_unaccept\n");
+	    tcpdev_unaccept();
 	    break;
 	case TDC_CONNECT:
 	    debug_tcpdev("tcpdev_connect\n");

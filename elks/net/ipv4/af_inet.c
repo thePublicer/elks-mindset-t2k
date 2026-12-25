@@ -34,6 +34,7 @@ extern sem_t bufin_sem, bufout_sem;
 extern char tcpdev_inuse;
 extern int tcpdev_inetwrite(void *data, unsigned int len);
 extern char *get_tdout_buf(void);
+extern void free_tdout_buf(void);
 
 static sem_t rwlock;    /* global inet_read/write semaphore*/
 
@@ -242,6 +243,26 @@ static int inet_listen(register struct socket *sock, int backlog)
     return ret;
 }
 
+/*
+ * Tell ktcp that an accept was interrupted. Returns when ktcp knows and doesn't use
+ * newsock any more. Should it have given newsock a connection meanwhile, ktcp keeps
+ * that for the next accept.
+ */
+static void inet_unaccept(struct socket *sock, struct socket *newsock)
+{
+    register struct tdb_accept *cmd;
+
+    cmd = (struct tdb_accept *)get_tdout_buf();
+    if (tcpdev_inuse) {
+        cmd->cmd = TDC_UNACCEPT;
+        cmd->sock = sock;
+        cmd->newsock = newsock;
+        tcpdev_inetwrite(cmd, sizeof(struct tdb_accept));
+        get_tdout_buf();        /* wait until read, or ktcp ended */
+    }
+    free_tdout_buf();
+}
+
 static int inet_accept(register struct socket *sock, struct socket *newsock, int flags)
 {
     register struct tdb_accept *cmd;
@@ -261,8 +282,9 @@ static int inet_accept(register struct socket *sock, struct socket *newsock, int
     do {
         /* Always sleep once to prevent accept race condition #1082 (unneeded anymore?) */
         interruptible_sleep_on(sock->wait);
-        if (current->signal) {
+        if (current->signal && !(newsock->flags & SF_CONNECT)) {
             debug_net("INET(%P) accept RESTARTSYS\n");
+            inet_unaccept(sock, newsock);
             return -ERESTARTSYS;
         }
     } while (!(newsock->flags & SF_CONNECT));
