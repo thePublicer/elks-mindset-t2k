@@ -146,6 +146,10 @@ While a program has the lock, F1 and F2 don't work and the text it writes to
 its console is lost. Output on the other console waits. Saving the text takes
 8K of memory. If there is not enough, the screen is blank afterwards.
 
+mg_genlock() shows external video through all colours without MG_OPAQUE, see
+"mgdemo -v". It sets the display controller directly. The kernel ends genlock with
+the graphics mode, as text would be hard to read over video.
+
 The PC compatible graphics modes (INT 10h modes 4 to 6) have not been tested.
 
 Sound
@@ -208,6 +212,17 @@ the first program starts the server, or in /bootopts:
 Both have room for a terminal of 80 columns, 640x200 with fewer lines. 640x400
 is interlaced and may flicker on a real monitor. To change the mode, click
 "quit" and start again.
+
+With a video source at the genlock input, Nano-X can show it as the desktop:
+
+	export GENLOCK=1
+
+Windows cover the video. One of the colours is used for it and can't be used by programs:
+dark magenta in 320x200, blue in 640x200. In 640x400 it is black, so the video is seen
+through black text, too. Don't set it without a video source, a real Mindset takes the
+timing of its display from there. For the emulator, give it a picture:
+
+	./mindset.sh --genlock picture.png
 
 In 320x200 the terminals, nxterm and tmterm, use a small font of 4x8 pixels, for
 79 columns and 21 lines. It has only ASCII characters. For the larger font of the
@@ -281,5 +296,5 @@ makes the floppy faster. In /bootopts, for example:
 Not supported
 -------------
 
-Genlock, and networking other than SLIP. The mouse works in Nano-X
-only, the joystick in programs that use mg_joystick().
+Networking other than SLIP. The mouse works in Nano-X only, the joystick
+in programs that use mg_joystick().
