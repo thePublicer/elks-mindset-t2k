@@ -56,7 +56,7 @@ ifdef CONFIG_APPS_360K
 	-rm $(DESTDIR)/bin/setup
 endif
 ifneq ($(findstring :360n,$(CONFIG_APP_TAGS)),)
-ifndef CONFIG_INET
+ifeq ($(findstring :net,$(CONFIG_APP_TAGS)),)
 	-rm $(DESTDIR)/etc/hosts
 	-rm $(DESTDIR)/etc/net.cfg
 	-rm $(DESTDIR)/etc/sashrc
@@ -77,6 +77,15 @@ endif
 	#git log --abbrev-commit | head -1 | sed 's/commit/ELKS built from commit/' > $(DESTDIR)/etc/motd
 ifdef CONFIG_IMG_BOOT
 	install $(ELKS_DIR)/arch/i86/boot/Image $(DESTDIR)/linux
+endif
+ifdef CONFIG_HW_MINDSET
+	# The network is a SLIP line on the RS-232 module, without DHCP. The hard disk BIOS
+	# stops the CPU for longer than a byte takes at 19200 baud, the highest speed.
+	if test -f $(DESTDIR)/etc/net.cfg; then \
+		sed -e 's/^link=.*/link=slip/' \
+			-e 's/^baud=.*/baud=$(if $(CONFIG_APPS_HD),9600,19200)/' \
+			-e 's/^localip=.*/localip=$${LOCALIP:-10.0.2.15}/' \
+			< $(DESTDIR)/etc/net.cfg > tmp && mv tmp $(DESTDIR)/etc/net.cfg; fi
 endif
 ifdef CONFIG_TIME_TZ
 	echo 'if test "$$TZ" = ""; then export' "TZ=$(CONFIG_TIME_TZ); fi" >> $(DESTDIR)/etc/profile

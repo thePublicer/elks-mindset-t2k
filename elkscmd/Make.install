@@ -182,7 +182,7 @@ ifndef CONFIG_SYS_NO_BININIT
 endif
 
 ifdef CONFIG_HW_MINDSET
-ifeq ($(findstring :360n,$(TAGS)),)	# no room with Nano-X
+ifeq ($(findstring :360n,$(TAGS))$(findstring :360t,$(TAGS)),)	# no room with Nano-X or networking
 	TAGS += :mindset|
 endif
 endif
