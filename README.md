@@ -19,6 +19,10 @@ as well as more recent SBCs, SoCs, FPGAs, as well as modern 80386+ x86 desktops.
 ELKS supports networking, graphics, ia16-elf-gcc, OpenWatcom C and its own native
 C compiler, and installation to HDD using both MINIX and MSDOS FAT filesystems.
 
+**This fork adds the 1984 Mindset (M1001) and the Mindset II**, on the `mindset-port` branch.
+See [how to build it for the Mindset](#building-for-the-mindset) or
+[for other machines](#building-for-other-machines).
+
 ## Memory requirements
 
 * Stock images require 512k RAM
@@ -71,7 +75,127 @@ A full set of disk images are available for download, for you to try out ELKS: [
 
 ## How to build
 
-Full build instructions are [here](https://github.com/ghaerr/elks/blob/master/BUILD.md).
+ELKS is built on Linux, macOS or Windows with WSL. The steps below are the short version,
+[BUILD.md](BUILD.md) has all the details.
+
+### Getting the source and the tools
+
+On Ubuntu:
+
+```bash
+sudo apt-get install build-essential git wget xxd texinfo libncurses5-dev libelf-dev ncompress bison flex
+```
+
+On macOS, with the Xcode command line tools and [Homebrew](https://brew.sh):
+
+```bash
+brew install wget texinfo
+```
+
+Then get this fork and build the cross compiler. That is needed only once. It took
+about 15 minutes on an Apple Silicon Mac, can take much longer on a slower computer, and
+needs about 2.5 GB of disk space:
+
+```bash
+git clone -b mindset-port https://github.com/thePublicer/elks-mindset-t2k.git
+cd elks-mindset-t2k
+mkdir -p cross
+tools/build.sh
+```
+
+In every new terminal, set up the environment first. This and all commands below are for
+`bash`, in the top folder of the repository:
+
+```bash
+. ./env.sh
+```
+
+Once, in a new copy of the repository, this creates files that some of the builds need:
+
+```bash
+make defconfig
+```
+
+### Building for the Mindset
+
+There are three configurations. Each makes a 360K floppy image, `image/fd360.img`, which
+replaces the one before, so copy it first if you want to keep it.
+
+| Configuration | Memory | What is on the floppy |
+|---|---|---|
+| `mindset.config` | 256K | Shell, disk tools, graphics and sound demos, the game meteors |
+| `mindset-net.config` | 512K | TCP/IP over the RS-232 module: telnet, ftpd, httpd and others |
+| `mindset-nanox.config` | 512K | Nano-X, the graphical desktop with windows and mouse |
+
+For the first, or the second with its name instead:
+
+```bash
+cp mindset.config .config
+make kclean
+make all
+```
+
+Nano-X comes from [its own repository](https://github.com/thePublicer/microwindows-mindset),
+which `buildext.sh` downloads into `extapps/`, and goes on the floppy in a last step:
+
+```bash
+cp mindset-nanox.config .config
+make kclean
+make all
+./buildext.sh microwindows_mindset
+make image
+```
+
+Two more images can be made after that:
+
+```bash
+make -C image programs          # programs.img and nanox-programs.img, for drive B
+make -C image hd10mbr-mindset   # hd10mbr-mindset.img, a 10M hard disk with everything
+```
+
+To try an image, build the [Mindset_Rust](https://github.com/thePublicer/Mindset_Rust)
+emulator with `cargo build --release` in a folder next to this one. It also needs the
+system ROM of a Mindset, which is not included here:
+
+```bash
+MINDSET_ROM=/path/to/boot.rom ./mindset.sh
+```
+
+`boot.rom` stands for the ROM of the M1001 with 256K. Use the ROM of the Mindset II for
+networking and Nano-X. Log in as `root`, there is no password, and type `nxstart` to start
+Nano-X.
+
+The port has been tested on this emulator only, not on a real Mindset yet.
+[mindset.txt](Documentation/text/mindset.txt) describes how to use it: networking, graphics,
+sound, Nano-X, the programs disks and installing on a hard disk.
+
+### Building for other machines
+
+This fork still builds ELKS for the other machines. Copy one of these configurations:
+
+| Configuration | Machine | Result in `image/` |
+|---|---|---|
+| `ibmpc-1440.config` | IBM PC and compatibles | `fd1440.img` |
+| `pc98-1232.config` | NEC PC-98 | `fd1232.img` |
+| `philips-yes.config` | Philips :YES | `fd720.img` |
+| `8018x.config` | 80C188EB boards | `romfs.bin`, for ROM |
+| `necv25.config` | NEC V25 boards | `romfs.bin`, for ROM |
+
+For the ROM systems the kernel is a second file, `elks/arch/i86/boot/Image`.
+For example, for the IBM PC:
+
+```bash
+cp ibmpc-1440.config .config
+make clean
+make all
+./qemu.sh                       # runs it, if QEMU is installed
+```
+
+Use `make clean`, after copying the configuration, whenever you change to another kind of machine, also back to the Mindset.
+`make kclean` is enough between the Mindset configurations.
+
+For other floppy sizes, a hard disk or your own choice of drivers and programs, run
+`make menuconfig` before `make all`.
 
 ## Wiki
 
