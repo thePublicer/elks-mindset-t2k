@@ -64,6 +64,19 @@ frame_init(void)
      return;
 }
 
+/* What to print in a colored box */
+static char *
+box(int color, int y)
+{
+#if MONO_CONSOLE
+     /* The pieces look the same as the border without colors, show each block.
+      * They move by whole blocks, so these always begin at the same columns. */
+     if(color != 0 && color != Border)
+          return (y % EXP_FACT == (FRAMEW / 2 - 1) % EXP_FACT) ? "[" : "]";
+#endif
+     return " ";
+}
+
 void
 frame_refresh(void)
 {
@@ -73,7 +86,7 @@ frame_refresh(void)
      for(i = 0; i < FRAMEH + 1; ++i) {
           for(j = 0; j < FRAMEW + 1; ++j) {
                if(frame[i][j] != frame_prev[i][j]) {
-                    printxy(frame[i][j], i, j, " ");
+                    printxy(frame[i][j], i, j, box(frame[i][j], j));
                     frame_prev[i][j] = frame[i][j];
                }
           }

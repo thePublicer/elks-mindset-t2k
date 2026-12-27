@@ -176,7 +176,7 @@ quit(void)
      frame_refresh(); /* Redraw a last time the frame */
      set_cursor(True);
      tcsetattr(0, TCSANOW, &back_attr);
-     printf("\nBye! Your score: %d\n", score);
+     printf("\033[%d;1H\nBye! Your score: %d\n", FRAMEH + 4, score); /* below the frame */
 
      return;
 }

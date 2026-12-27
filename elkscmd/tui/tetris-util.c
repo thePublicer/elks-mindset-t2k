@@ -69,6 +69,10 @@ set_color(int color)
      case Score:   fg = 37; bg = 49; break;
      }
 
+     /* monochrome consoles show the background only with black on it */
+     if(bg >= 41 && bg <= 47)
+          fg = 30;
+
      printf("\033[%d;%dm", fg, bg);
 
      return;
