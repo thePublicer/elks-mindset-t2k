@@ -177,37 +177,33 @@ char rnd_printable() {
 
 void step(int spawn) {
 	int row, col;
-	unsigned char currentColor;
-	unsigned char aboveColor;
-	unsigned char aboveChar;
-	/* Fade every cell's color by 1 */
+	unsigned char color;
+	unsigned char *cell = (unsigned char *)txtmem;	/* character, color */
+	unsigned char *above;
+
 	for(row = 0; row < SCREENHEIGHT; row++) {
-	 for(col = 0; col < SCREENWIDTH; col++) {
-		currentColor = 0x0F & colorat(col, row);
-		if(currentColor > 0) {
-			colorat(col, row) = currentColor - 1;
+	 for(col = 0; col < SCREENWIDTH; col++, cell += 2) {
+		/* Fade every cell's color by 1 */
+		color = 0x0F & cell[1];
+		if(color > 0) {
+			cell[1] = color - 1;
 		}
-	 }
-	}
-	/* continue the motion of any cell that was maximally bright last frame */
-	for(row = 1; row < SCREENHEIGHT; row++) {
-	 for(col = 0; col < SCREENWIDTH; col++) {
-		currentColor = 0x0F & colorat(col, row);
-		aboveColor = 0x0F & colorat(col, row-1);
-		aboveChar = charat(col, row-1);
-		if((aboveColor == 0x0E) && !is_whitespace(aboveChar)) {
-			colorat(col, row) = 0x0F;
-			charat(col, row) = rnd_printable();
+		/* continue the motion of any cell that was maximally bright last frame */
+		if(row > 0) {
+			above = cell - SCREENWIDTH * 2;
+			if((0x0F & above[1]) == 0x0E && !is_whitespace(above[0])) {
+				cell[1] = 0x0F;
+				cell[0] = rnd_printable();
+			}
 		}
 	 }
 	}
 	/* start new trails at some of the fully darkend top row cells */
-	row = 0;
-	for(col = 0; col < SCREENWIDTH; col++) {
-		currentColor = colorat(col, row);
-		if(currentColor == 0 && ((rand() % 100) >= spawn)) {
-			colorat(col, row) = 0x0F;
-			charat(col, row) = rnd_printable();
+	cell = (unsigned char *)txtmem;
+	for(col = 0; col < SCREENWIDTH; col++, cell += 2) {
+		if(cell[1] == 0 && ((rand() % 100) >= spawn)) {
+			cell[1] = 0x0F;
+			cell[0] = rnd_printable();
 		}
 	}
 }
@@ -239,6 +235,10 @@ int main(int argc, char** argv)
     signal(SIGINT, onintr);
 
     txtmem = tty_allocate_screen(SCREENWIDTH, SCREENHEIGHT);
+    if (!txtmem) {
+        fputs("matrix: out of memory\n", stderr);
+        return 1;
+    }
     tty_setfgpalette(fg16_green, fg256_green);
 
 	//paint_box(0,0,80,25,0x0F);

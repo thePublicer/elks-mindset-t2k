@@ -6,6 +6,11 @@ include $(BASEDIR)/Makefile-rules
 
 CFLAGS += -DELKS=1
 
+# the console has no colors
+ifeq ($(CONFIG_HW_MINDSET), y)
+CFLAGS += -DMONO_CONSOLE=1
+endif
+
 ###############################################################################
 
 PRGS = fm matrix cons ttyinfo sl ttyclock ttypong tetris invaders
@@ -21,7 +26,7 @@ fm: fm.o strverscmp.o realpath.o strlcpy.o strlcat.o curses.o curses2.o $(TUILIB
 	$(LD) $(LDFLAGS) -maout-heap=0xffff -o $@ $^ $(LDLIBS)
 
 matrix: matrix.o tty-cp437.o kcp437.o tty.o runes.o
-	$(LD) $(LDFLAGS) -o $@ $^ $(LDLIBS)
+	$(LD) $(LDFLAGS) -maout-heap=9000 -o $@ $^ $(LDLIBS)
 
 cons: cons.o tty-cp437.o kcp437.o tty.o runes.o
 	$(LD) $(LDFLAGS) -o $@ $^ $(LDLIBS)

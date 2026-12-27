@@ -44,19 +44,6 @@ void tty_setfgpalette(const int *pal16, const int *pal256)
     fg_pal256 = pal256;
 }
 
-static char *attr_to_ansi(char *buf, unsigned int attr)
-{
-    int fg = attr & 0x0F;               /* 16 fg colors */
-    int bg = (attr & 0x70) >> 4;        /*  8 bg colors */
-
-    if (fg_pal256 && !iselksconsole) {
-        sprintf(buf, "\033[38;5;%dm\033[%dm", fg_pal256[fg], ansi_colors[bg] + 10);
-    } else {
-        sprintf(buf, "\033[%d;%dm", fg_pal16[fg], ansi_colors[bg] + 10);
-    }
-    return buf;
-}
-
 #if ELKS
 static int elks_displayable(int c)
 {
@@ -94,6 +81,13 @@ static int elks_displayable(int c)
 }
 #endif
 
+/* true if the terminal shows no colors, it's faster not to send them */
+#if MONO_CONSOLE
+#define ismono()    iselksconsole
+#else
+#define ismono()    0
+#endif
+
 /* convert CP 437 byte to string + NUL, depending on platform */
 int cp437tostr(char *s, int c)
 {
@@ -114,36 +108,123 @@ int cp437tostr(char *s, int c)
 static int COLS = 80;
 static int LINES = 25;
 static char *video_ram;
+static unsigned char *shown;   /* what the terminal shows, as sent */
 
 char *tty_allocate_screen(int cols, int lines)
 {
     if (cols) COLS = cols;
     if (lines) LINES = lines;
     video_ram = calloc(COLS * LINES * 2, 1);
+    shown = malloc(COLS * LINES * 2);   /* without it every cell is sent each time */
+    if (shown)
+        memset(shown, 0xFF, COLS * LINES * 2);
     return video_ram;
 }
 
+/* output number up to 255 without the slow printf */
+static void putnum(int n)
+{
+    if (n >= 100)
+        putc('0' + n / 100, stdout);
+    if (n >= 10)
+        putc('0' + n / 10 % 10, stdout);
+    putc('0' + n % 10, stdout);
+}
+
+static void put_fg(const int *pal, int fg)
+{
+    fputs(pal == fg_pal256 ? "\033[38;5;" : "\033[", stdout);
+    putnum(pal[fg]);
+    putc('m', stdout);
+}
+
+static void put_bg(int bg)
+{
+    fputs("\033[", stdout);
+    putnum(ansi_colors[bg] + 10);
+    putc('m', stdout);
+}
+
+#define INVISIBLE   0x80
+
+static unsigned char attr_shown[128];   /* attribute as sent, for each attribute */
+
+static void init_attrs(const int *pal)
+{
+    int fg, bg, i, a;
+
+    for (i=0; i<128; i++) {
+        fg = i & 0x0F;                  /* 16 fg colors */
+        bg = i >> 4;                    /*  8 bg colors */
+        for (a=0; pal[a] != pal[fg]; a++)
+            continue;                   /* first fg with the same color */
+        a |= i & 0x70;
+        if (ismono())
+            a = 0;
+        /* monochrome displays would show these characters, send spaces */
+        if (fg_pal16[fg] == ansi_colors[bg])
+            a |= INVISIBLE;
+        attr_shown[i] = a;
+    }
+}
+
+/* Send the cells that have changed since the last call */
 void tty_output_screen(int flush)
 {
-    int r, c, a, b;
-    unsigned short *chattr = (unsigned short *)video_ram;
+    static const int *lastpal;
+    int r, c;
+    int curattr = -1;                       /* current colors */
+    int next;                               /* column after last character sent */
+    unsigned char ch, attr;
+    unsigned char *cell = (unsigned char *)video_ram;
+    unsigned char *old = shown;
+    const int *pal = (fg_pal256 && !iselksconsole)? fg_pal256: fg_pal16;
     char buf[16];
 
-    fputs("\033[?25l\033[H", stdout);   /* cursor off, home */
-    for (r=0; r<LINES; r++) {
-        a = -1;
-        for (c=0; c<COLS; c++) {
-            b = *chattr++;
-            if (a != (b & 0xFF00)) {
-                fputs(attr_to_ansi(buf, b >> 8), stdout);
-                a = b & 0xFF00;
-            }
-            if (cp437tostr(buf, b & 255))
-                fputs(buf, stdout);
-        }
-        putc(r == LINES - 1 ? '\r' : '\n', stdout);
+    if (pal != lastpal) {
+        init_attrs(pal);
+        lastpal = pal;
     }
-    fputs("\033[1;0;0m", stdout);       /* reset attrs, cursor left off */
+    if (ismono())
+        curattr = 0;
+
+    fputs("\033[?25l", stdout);             /* cursor off */
+    for (r=0; r<LINES; r++) {
+        next = -1;
+        for (c=0; c<COLS; c++, cell+=2) {
+            ch = cell[0];
+            attr = attr_shown[cell[1] & 0x7F];
+            if (ch == 0 || (attr & INVISIBLE))
+                ch = ' ';
+            if (ch == ' ')
+                attr &= 0x70;               /* fg doesn't matter */
+            if (old) {
+                old += 2;
+                if (old[-2] == ch && old[-1] == attr)
+                    continue;
+                old[-2] = ch;
+                old[-1] = attr;
+            }
+            if (c != next) {
+                fputs("\033[", stdout);
+                putnum(r + 1);
+                putc(';', stdout);
+                putnum(c + 1);
+                putc('H', stdout);
+            }
+            if (attr != curattr) {
+                if (curattr == -1 || ((attr ^ curattr) & 0x70))
+                    put_bg(attr >> 4);
+                put_fg(pal, attr & 0x0F);
+                curattr = attr;
+            }
+            if (cp437tostr(buf, ch))
+                fputs(buf, stdout);
+            next = c + 1;
+        }
+    }
+    if (!ismono())
+        fputs("\033[1;0;0m", stdout);       /* reset attrs, cursor left off */
     if (flush)
         fflush(stdout);
 }
