@@ -36,6 +36,9 @@ Interrupts	The PCB interrupt controller stays as the BIOS set it up:
 		and _irqit doesn't reschedule while a BIOS handler is active.
 Video		Mode 3, 80x25. There are only two text pages, so two consoles,
 		switched with F1 and F2.
+		The kernel writes characters to the text at B800h directly, and the
+		BIOS draws them at the next vertical blank. The text is monochrome:
+		black on black is shown, too.
 Floppy		No "get drive parameters" call, both drives are taken as 360K.
 		Reads don't wait for the motor, so the first one is retried.
 Clock		Battery backed clock through INT EEh, AH=0Ch to 0Fh. clock(8)

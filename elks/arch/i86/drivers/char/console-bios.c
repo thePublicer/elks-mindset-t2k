@@ -100,6 +100,20 @@ static void DisplayCursor(Console * C, int onoff)
 {
 }
 
+#ifdef CONFIG_HW_MINDSET
+/*
+ * The BIOS keeps the text here and its vertical blank interrupt draws what changed.
+ * Writing it directly saves two slow BIOS calls for each character.
+ */
+#define TEXT_SEG        0xB800
+#define TEXT_PAGESZ     0x1000  /* offset between text pages */
+
+static void VideoWrite(Console * C, char c)
+{
+    pokew(C->pageno * TEXT_PAGESZ + (C->cy * C->Width + C->cx) * 2, TEXT_SEG,
+        (C->attr << 8) | (unsigned char)c);
+}
+#else
 static void VideoWrite(Console * C, char c)
 {
     int a, p;
@@ -108,6 +122,7 @@ static void VideoWrite(Console * C, char c)
     p = C->pageno;
     bios_writecharattr (c, a, p);
 }
+#endif
 
 static void scroll(Console * C, int n, int x, int y, int xx, int yy)
 {
@@ -147,9 +162,6 @@ static void ScrollDown(Console * C, int y)
  * memory of the text pages, so these are saved here. DCREL_GRAPH or the exit
  * of the program sets text mode again and restores the pages.
  */
-#define TEXT_SEG        0xB800
-#define TEXT_PAGESZ     0x1000  /* offset between text pages */
-
 static segment_s *save_page[MAX_CONSOLES];
 static pid_t glock_pid;         /* process holding glock */
 

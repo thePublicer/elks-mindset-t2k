@@ -266,7 +266,7 @@ static void std_char(Console * C, int c)
         C->XN = 0;
         if (C->cx > 0) {
             --C->cx;
-#ifdef CONFIG_CONSOLE_BIOS
+#if defined(CONFIG_CONSOLE_BIOS) && !defined(CONFIG_HW_MINDSET)
             PositionCursor(C);
 #endif
             VideoWrite(C, ' ');
@@ -298,7 +298,7 @@ static void std_char(Console * C, int c)
                 C->cy = MaxRow;
             }
         }
-#ifdef CONFIG_CONSOLE_BIOS
+#if defined(CONFIG_CONSOLE_BIOS) && !defined(CONFIG_HW_MINDSET)
         PositionCursor(C);
 #endif
         if (c != 0) {
