@@ -66,6 +66,10 @@ void timer_tick(int irq, struct pt_regs *regs)
 
     mark_bh(TIMER_BH);
 
+#ifdef CONFIG_HW_MINDSET
+    console_tick();             /* text drawing by the BIOS */
+#endif
+
     /***if (!((int) jiffies & 7))
         need_resched = 1;***/       /* how primitive can you get? */
 

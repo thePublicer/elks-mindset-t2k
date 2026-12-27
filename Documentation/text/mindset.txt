@@ -37,8 +37,14 @@ Interrupts	The PCB interrupt controller stays as the BIOS set it up:
 Video		Mode 3, 80x25. There are only two text pages, so two consoles,
 		switched with F1 and F2.
 		The kernel writes characters to the text at B800h directly, and the
-		BIOS draws them at the next vertical blank. The text is monochrome:
-		black on black is shown, too.
+		BIOS draws them at a vertical blank. It compares the whole page with
+		a copy for that, which took a third of the CPU time. The kernel now
+		turns this on for one vertical blank when the text or the cursor
+		changed, at most 12 times a second, and to blink the cursor
+		(console_tick in console-bios.c). It does this only on the two BIOS
+		versions above. Text that a program writes to B800h itself shows up
+		within a quarter of a second. The text is monochrome: black on black
+		is shown, too.
 Floppy		No "get drive parameters" call, both drives are taken as 360K.
 		Reads don't wait for the motor, so the first one is retried.
 Clock		Battery backed clock through INT EEh, AH=0Ch to 0Fh. clock(8)

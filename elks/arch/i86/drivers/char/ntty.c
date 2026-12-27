@@ -60,8 +60,6 @@ struct termios def_vals = {
     }
 };
 
-#define TAB_SPACES 8
-
 struct tty ttys[MAX_TTYS];
 
 int tty_intcheck(register struct tty *ttyp, unsigned char key)
@@ -292,6 +290,12 @@ size_t tty_write(struct inode *inode, struct file *file, char *data, size_t len)
     size_t count = 0;
     int ret;
 
+#ifdef CONFIG_HW_MINDSET
+    if (tty->ops == &bioscon_ops && !tty->outq.len && !tty->ostate) {
+        console_write_user(tty, data, len);
+        return len;
+    }
+#endif
     while (count < len) {
         ret = chq_wait_wr(&tty->outq, (file->f_flags & O_NONBLOCK) | count);
         if (ret < 0) {
@@ -466,7 +470,6 @@ static struct file_operations tty_fops = {
 
 /* TTY subdrivers, linked in via configuration*/
 extern struct tty_ops dircon_ops;       /* CONFIG_CONSOLE_DIRECT*/
-extern struct tty_ops bioscon_ops;      /* CONFIG_CONSOLE_BIOS*/
 extern struct tty_ops headlesscon_ops;  /* CONFIG_CONSOLE_HEADLESS*/
 extern struct tty_ops rs_ops;           /* CONFIG_CHAR_DEV_RS*/
 extern struct tty_ops ttyp_ops;         /* CONFIG_PSEUDO_TTY*/
