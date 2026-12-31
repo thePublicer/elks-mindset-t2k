@@ -2,6 +2,7 @@
 
 void bios_setpage (byte_t page);
 void bios_textmode (void);
+void draw_text (word_t page, int blink_on);     /* Mindset */
 void bios_setcursor (byte_t x, byte_t y, byte_t page);
 void bios_getcursor (byte_t * x, byte_t * y);
 void bios_writecharattr (byte_t c, byte_t attr, byte_t page);

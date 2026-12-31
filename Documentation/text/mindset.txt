@@ -36,15 +36,15 @@ Interrupts	The PCB interrupt controller stays as the BIOS set it up:
 		and _irqit doesn't reschedule while a BIOS handler is active.
 Video		Mode 3, 80x25. There are only two text pages, so two consoles,
 		switched with F1 and F2.
-		The kernel writes characters to the text at B800h directly, and the
-		BIOS draws them at a vertical blank. It compares the whole page with
-		a copy for that, which took a third of the CPU time. The kernel now
-		turns this on for one vertical blank when the text or the cursor
-		changed, at most 12 times a second, and to blink the cursor
-		(console_tick in console-bios.c). It does this only on the two BIOS
-		versions above. Text that a program writes to B800h itself shows up
-		within a quarter of a second. The text is monochrome: black on black
-		is shown, too.
+		The kernel writes characters to the text at B800h directly. The BIOS
+		can draw them in its vertical blank interrupt, but takes a third of
+		the CPU time to look for changes and 0.26 ms for each character. So
+		the kernel turns that off and draws the text and the cursor itself, up
+		to 12 times a second (console_draw in console-bios.c). For several
+		lines of scrolling the picture moves only once. This is done only on
+		the two BIOS versions above, others go on drawing the text. Text that
+		a program writes to B800h itself shows up within a quarter of a second.
+		The text is monochrome: black on black is shown, too.
 Floppy		No "get drive parameters" call, both drives are taken as 360K.
 		Reads don't wait for the motor, so the first one is retried.
 Clock		Battery backed clock through INT EEh, AH=0Ch to 0Fh. clock(8)

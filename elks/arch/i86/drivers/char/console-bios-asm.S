@@ -25,6 +25,101 @@ bios_setpage:
 	ret
 
 #ifdef CONFIG_HW_MINDSET
+// void draw_text (word_t page, int blink_on)
+// Draw the characters of a text page that differ from the BIOS's copy of the text,
+// and blinking ones each time. All of these are in one segment:
+
+#define VIDEO_SEG 0xB800
+#define FONT	0x2000		/* first line of all characters, then the second ... */
+#define COPY	0x2800		/* characters and attributes in the picture */
+#define PICTURE	0x3E80		/* 80 bytes per line */
+#define COLS	80
+#define ROWS	25
+
+.macro	glyph	inverse		// character BX to DI
+	line = 0
+	.rept	8
+	mov    FONT+line*256(%bx),%al
+	.if	\inverse
+	not    %al
+	.endif
+	mov    %al,line*COLS(%di)
+	line = line + 1
+	.endr
+.endm
+
+	.global draw_text
+draw_text:
+	mov    %sp,%bx
+	mov    2(%bx),%dx	// DX = page - COPY
+	sub    $COPY,%dx
+	mov    4(%bx),%bx
+	push   %si
+	push   %di
+	push   %bp
+	push   %ds
+	push   %es
+	mov    $VIDEO_SEG,%ax
+	mov    %ax,%ds
+	mov    %ax,%es
+	push   %bx		// blink_on
+	cld
+	mov    $COPY,%di
+	mov    $PICTURE+COLS-1,%bp // last column of the row in the picture
+1:	mov    $COLS,%cx
+	mov    %di,%si
+	add    %dx,%si
+3:	repe
+	cmpsw
+	je     5f		// rest of the row is the same
+	mov    -2(%si),%ax
+	mov    %ax,-2(%di)
+	push   %di
+	test   %ah,%ah
+	js     9f
+2:	mov    %bp,%di
+	sub    %cx,%di
+	mov    %al,%bl
+	xor    %bh,%bh
+	test   $0x70,%ah	// inverse is black on another color
+	jz     6f
+	test   $0x07,%ah
+	jnz    6f
+	glyph  1
+	jmp    7f
+6:	cmp    $0x20,%bl
+	je     10f
+	glyph  0
+7:	pop    %di
+	jcxz   5f
+	jmp    3b
+5:	add    $COLS*8,%bp
+	cmp    $COPY+ROWS*COLS*2,%di
+	jae    8f
+	jmp    1b
+8:	pop    %bx
+	pop    %es
+	pop    %ds
+	pop    %bp
+	pop    %di
+	pop    %si
+	ret
+
+10:	xor    %al,%al		// space
+	line = 0
+	.rept	8
+	mov    %al,line*COLS(%di)
+	line = line + 1
+	.endr
+	jmp    7b
+
+9:	notw   -2(%di)		// blinking, draw it the next time, too
+	mov    %sp,%bx
+	cmpw   $0,%ss:2(%bx)	// blink_on
+	jne    2b
+	mov    $0x20,%al
+	jmp    2b
+
 // void bios_textmode (void)
 // leave the graphics mode of a program
 

@@ -77,90 +77,145 @@ static void std_char(Console *, int);
 #define TEXT_PAGESZ     0x1000  /* offset between text pages */
 
 /*
- * The BIOS draws the text in its vertical blank interrupt. 30 times a second it
- * compares the whole page with a copy to find what changed, which takes a third
- * of the CPU time. A bit in the BIOS data area turns this off. The timer tick turns
- * it on for one check after the text or cursor changed, and to blink the cursor.
+ * The BIOS can draw the text in its vertical blank interrupt, but that is slow. 30 times
+ * a second it compares the whole page with a copy to find what changed, which takes a
+ * third of the CPU time, and it needs 0.26 ms for each character.
  *
- * The BIOS counts vertical blanks to 15 or 16. The count tells it when to check and
- * when to blink. It is set here to the one before the check that is needed.
+ * A bit in the BIOS data area turns this off. The timer's bottom half then draws the
+ * text when it has changed, and the cursor. It keeps the BIOS's copy up to date, so that
+ * the BIOS can take over at any time. This needs a BIOS with a known memory layout.
+ *
+ * Scrolling moves only the text, line by line. The picture and the copy follow before
+ * drawing, for all lines at once, so that just the new lines need to be drawn. It
+ * doesn't matter if the text has changed in other ways, too: the copy always tells what
+ * the picture shows.
  */
 #define BDA_SEG         0x40
 #define VID_FLAGS       0x15    /* in BDA_SEG */
-#define VID_REFRESH     0x01    /* text is checked and drawn */
+#define VID_REFRESH     0x01    /* BIOS draws the text and sets the display up */
 #define VID_TEXT        0x04    /* text mode */
-#define VBL_SEG         0xBBE8  /* BIOS data in video RAM */
-#define VBL_COUNT       0x3FB2  /* byte */
-#define VBL_BUSY        0xFF    /* M1500, BIOS is scrolling */
+#define VID_PENDING     0x12    /* in BDA_SEG */
+#define VID_SETUP       0x0F    /* palette, sync and mode to be set up */
+#define COPY_SEG        0xBA80  /* BIOS's copy of the text */
+#define PIC_SEG         0xBBE8  /* the picture, 80 bytes per line, and BIOS data */
+#define CURSOR_SHAPE    0x3E80  /* in PIC_SEG, first byte of a word for each line */
+#define GCP_STATUS      0x3EF4  /* graphics coprocessor, the BIOS uses it to scroll */
+#define GCP_DONE        0x0200
+#define CURSOR_WANTED   0x3FB3  /* row and column, from bios_setcursor */
+#define CURSOR_DRAWN    0x3FB5
 #define VBL_VECTOR      (14*4)  /* vertical blank interrupt */
 
-#define DRAW_TICKS      8       /* between checks while text changes */
+#define TEXT_COLS       80
+#define TEXT_ROWS       25
+#define CHAR_LINES      8
+
+#define DRAW_TICKS      8       /* left for programs while text changes */
 #define BLINK_TICKS     25      /* between cursor on and off */
 
-static unsigned char bios_type;         /* 0 unknown, leave it alone */
-#define BIOS_M1001      1               /* checks at even counts, blinks at 0 */
-#define BIOS_M1500      2               /* checks at odd counts, blinks at 7 and 15 */
-
-static unsigned char text_changed;      /* since the last check began */
+static unsigned char bios_known;
+static unsigned char text_changed;      /* since it was drawn */
+static unsigned char text_scrolled;     /* lines since then */
 static unsigned char text_hold;         /* BIOS is changing the page */
+static unsigned char cursor_shown;
 
-void console_tick(void)
+/* have a character drawn again */
+static void copy_redraw(int row, int col)
 {
-    static unsigned char draw_ticks, blink_ticks;
-    static unsigned char checking, count, cursor_on;
-    unsigned int flags;
-    unsigned char n;
+    unsigned int off = (row * TEXT_COLS + col) * 2;
 
-    if (!bios_type)
+    pokew(off, COPY_SEG,
+        ~peekw(Visible[0]->pageno * TEXT_PAGESZ + off, TEXT_SEG));
+}
+
+static void show_cursor(void)
+{
+    unsigned int cursor = peekw(CURSOR_WANTED, PIC_SEG);
+    int row = cursor >> 8;
+    int col = cursor & 0xFF;
+    unsigned int off;
+    int i;
+
+    if (row >= TEXT_ROWS || col >= TEXT_COLS)
         return;
-    if (draw_ticks < DRAW_TICKS)
-        draw_ticks++;
-    if (blink_ticks < BLINK_TICKS)
-        blink_ticks++;
-    if (!checking && blink_ticks < BLINK_TICKS
-            && (!text_changed || draw_ticks < DRAW_TICKS))
+    off = row * (TEXT_COLS * CHAR_LINES) + col;
+    for (i = 0; i < CHAR_LINES; i++) {
+        pokeb(off, PIC_SEG, peekb(off, PIC_SEG) ^ peekb(CURSOR_SHAPE + i * 2, PIC_SEG));
+        off += TEXT_COLS;
+    }
+    pokew(CURSOR_DRAWN, PIC_SEG, cursor);       /* the BIOS uses it to scroll */
+    cursor_shown = 1;
+}
+
+/* Called by the timer's bottom half, can take 0.1 seconds for a full screen */
+void console_draw(void)
+{
+    static unsigned int draw_time, blink_time;
+    static unsigned char blink_on;
+    unsigned int now = (unsigned int)jiffies;
+    unsigned int flags, cursor;
+    int row, col, lines, words;
+    int blink = now - blink_time >= BLINK_TICKS;
+
+    if (!bios_known || (!blink && (!text_changed || now - draw_time < DRAW_TICKS)))
         return;
     if (glock || text_hold)
         return;
     flags = peekw(VID_FLAGS, BDA_SEG);
-    n = peekb(VBL_COUNT, VBL_SEG);
-    if (!(flags & VID_TEXT) || n == VBL_BUSY)
+    if (!(flags & VID_TEXT) || !(peekw(GCP_STATUS, PIC_SEG) & GCP_DONE))
         return;
-    if (checking) {
-        if (n != count) {               /* check has begun, it's the last one */
-            pokew(VID_FLAGS, BDA_SEG, flags & ~VID_REFRESH);
-            checking = 0;
-        }
+    if (peekb(VID_PENDING, BDA_SEG) & VID_SETUP) {
+        /* the BIOS does this in its scan line interrupt, only with VID_REFRESH */
+        pokew(VID_FLAGS, BDA_SEG, flags | VID_REFRESH);
         return;
     }
-    if (blink_ticks >= BLINK_TICKS) {
-        blink_ticks = 0;
-        cursor_on ^= 1;
-        count = (bios_type == BIOS_M1001 || cursor_on)? 14: 6;
-    } else {
-        draw_ticks = 0;
-        count = (bios_type == BIOS_M1001)? 1: cursor_on? 8: 0;
+    if (flags & VID_REFRESH) {
+        /* back from the BIOS, which may be drawing just now */
+        pokew(VID_FLAGS, BDA_SEG, flags & ~VID_REFRESH);
+        return;
+    }
+    if (blink) {
+        blink_time = now;
+        blink_on ^= 1;
     }
     text_changed = 0;
-    checking = 1;
-    pokeb(VBL_COUNT, VBL_SEG, count);
-    pokew(VID_FLAGS, BDA_SEG, flags | VID_REFRESH);
+    lines = text_scrolled;
+    text_scrolled = 0;
+    if (lines >= TEXT_ROWS)             /* nothing left of the old text */
+        lines = 0;
+    if (lines) {
+        words = (TEXT_ROWS - lines) * TEXT_COLS;
+        fmemcpyw(0, COPY_SEG, (void *)(lines * TEXT_COLS * 2), COPY_SEG, words);
+        fmemcpyw(0, PIC_SEG, (void *)(lines * TEXT_COLS * CHAR_LINES), PIC_SEG,
+            words * (CHAR_LINES / 2));
+    }
+    if (cursor_shown) {
+        cursor_shown = 0;
+        cursor = peekw(CURSOR_DRAWN, PIC_SEG);
+        row = cursor >> 8;
+        col = cursor & 0xFF;
+        copy_redraw(row, col);
+        if (lines && row >= lines)      /* it has moved, too */
+            copy_redraw(row - lines, col);
+    }
+    draw_text(Visible[0]->pageno * TEXT_PAGESZ, blink_on);
+    if (blink_on)
+        show_cursor();
+    draw_time = (unsigned int)jiffies;
 }
 
-static void INITPROC console_tick_init(void)
+static void INITPROC console_draw_init(void)
 {
     unsigned long vec = peekl(VBL_VECTOR, 0);
 
-    if (vec == 0xF80054D5UL)
-        bios_type = BIOS_M1001;
-    else if (vec == 0xF0005B28UL)
-        bios_type = BIOS_M1500;
+    /* M1001 and M1500 (Mindset II) */
+    bios_known = vec == 0xF80054D5UL || vec == 0xF0005B28UL;
 }
 
 static void set_page(int page)
 {
     text_hold++;
     bios_setpage(page);
+    text_scrolled = 0;
     text_hold--;
     text_changed = 1;
 }
@@ -223,6 +278,22 @@ static void scroll(Console * C, int n, int x, int y, int xx, int yy)
     int a;
 
     a = C->attr;
+#ifdef CONFIG_HW_MINDSET
+    if (bios_known && n == 1 && !y) {    /* always the whole width */
+        unsigned int page = C->pageno * TEXT_PAGESZ;
+        unsigned int last = (TEXT_ROWS - 1) * TEXT_COLS;
+
+        fmemcpyw((void *)page, TEXT_SEG, (void *)(page + TEXT_COLS * 2), TEXT_SEG, last);
+        fmemsetw((void *)(page + last * 2), TEXT_SEG, (a << 8) | ' ', TEXT_COLS);
+        if (C == Visible[0]) {
+            if (text_scrolled < TEXT_ROWS)
+                text_scrolled++;
+            text_changed = 1;
+        }
+        return;
+    }
+    text_hold++;                        /* on the M1500 the BIOS draws, too */
+#endif
     if (C != Visible[C->display]) {
         set_page(C->pageno);
     }
@@ -233,6 +304,7 @@ static void scroll(Console * C, int n, int x, int y, int xx, int yy)
         set_page(Visible[C->display]->pageno);
     }
 #ifdef CONFIG_HW_MINDSET
+    text_hold--;
     text_changed = 1;
 #endif
 }
@@ -295,7 +367,7 @@ static void graph_acquire(void)
             fmemcpyw(0, save_page[i]->base, (void *)(i * TEXT_PAGESZ), TEXT_SEG, words);
     }
     glock_pid = current->pid;
-    if (bios_type)              /* as the BIOS expects it */
+    if (bios_known)              /* as the BIOS expects it */
         pokew(VID_FLAGS, BDA_SEG, peekw(VID_FLAGS, BDA_SEG) | VID_REFRESH);
 }
 
@@ -314,6 +386,7 @@ static void graph_release(void)
         }
     }
     set_page(Visible[0]->pageno);
+    cursor_shown = 0;
     glock = NULL;
     glock_pid = 0;
     kraw = 0;
@@ -456,7 +529,7 @@ void INITPROC console_init(void)
     }
 
 #ifdef CONFIG_HW_MINDSET
-    console_tick_init();
+    console_draw_init();
 #endif
     kbd_init();
 

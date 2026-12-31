@@ -119,7 +119,7 @@ extern struct tty_ops bioscon_ops;      /* CONFIG_CONSOLE_BIOS */
 
 /* CONFIG_HW_MINDSET */
 extern void console_write_user(struct tty *tty, char *data, size_t len);
-extern void console_tick(void);
+extern void console_draw(void);
 
 extern int tty_intcheck(struct tty *,unsigned char);
 		/* Check for ctrl-C etc.. */
