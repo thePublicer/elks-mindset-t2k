@@ -263,8 +263,9 @@ disk2:
 	echo CONFIG_SYS_NO_BININIT=y	>> Config
 	echo CONFIG_APPS_COMPRESS=y	>> Config
 	echo CONFIG_HW_MINDSET=y	>> Config
+	# 64 inodes are enough, and leave more room than the usual 128
 	$(MAKE) -f Make.image "CONFIG=$(TOPDIR)/image/Config" NAME=$(DISK2) \
-		TEMPLATE_DIR=$(TOPDIR)/image/Template
+		TEMPLATE_DIR=$(TOPDIR)/image/Template MINIX_MKFSOPTS="-1 -n14 -i64 -s360"
 	setboot $(DISK2).img -B9,2,40 $(TOPDIR)/bootblocks/minix.bin
 	rm -rf Config Template
 

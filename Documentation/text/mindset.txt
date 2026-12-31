@@ -281,7 +281,8 @@ There are two, made after "make all" (and after buildext.sh for the second):
 				and msound
 	nanox-programs.img	for mindset-nanox.config: world, calculator, editor
 				and tmterm, which nxstart then has in its menu, and
-				the network programs, with "net", edit and some tools
+				the network programs, with "net", edit, meminfo and
+				some tools
 
 	IMAGE_B=image/programs.img ./mindset.sh		# on the emulator
 

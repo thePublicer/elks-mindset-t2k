@@ -93,6 +93,8 @@ endif
 endif
 ifneq ($(findstring :360n,$(CONFIG_APP_TAGS)),)
 	-rm $(DESTDIR)/bin/sys		# makeboot and mkfs aren't there
+	# without the comments it needs one block less, Nano-X fills the floppy
+	sed -e '/^#/d' -e '/^$$/d' < $(DESTDIR)/etc/mount.cfg > tmp && mv tmp $(DESTDIR)/etc/mount.cfg
 endif
 	# The network is a SLIP line on the RS-232 module, without DHCP. The hard disk BIOS
 	# stops the CPU for longer than a byte takes at 19200 baud, the highest speed.
