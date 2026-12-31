@@ -328,6 +328,68 @@ clearredir() {
 
 
 /*
+ * Same as clearredir, but for the child of a vfork: changes no memory.
+ */
+
+void
+closeredirfds() {
+	register struct redirtab *rp;
+	int i;
+
+	for (rp = redirlist ; rp ; rp = rp->next)
+		for (i = 0 ; i < 10 ; i++)
+			if (rp->renamed[i] >= 0)
+				close(rp->renamed[i]);
+}
+
+
+/*
+ * Same as redirect, but for the child of a vfork: changes no memory.
+ * Returns -1 on errors and for here documents, they need a fork.
+ */
+
+int
+vforkredir(redir)
+	union node *redir;
+	{
+	register union node *n;
+	int fd;
+	int f;
+
+	for (n = redir ; n ; n = n->nfile.next) {
+		fd = n->nfile.fd;
+		close(fd);
+		switch (n->nfile.type) {
+		case NFROM:
+			f = open(n->nfile.expfname, O_RDONLY);
+			break;
+		case NTO:
+			f = open(n->nfile.expfname, O_WRONLY|O_CREAT|O_TRUNC, 0666);
+			break;
+		case NAPPEND:
+			f = open(n->nfile.expfname, O_WRONLY|O_CREAT|O_APPEND, 0666);
+			break;
+		case NTOFD:
+		case NFROMFD:
+			if (n->ndup.dupfd >= 0 && dup2(n->ndup.dupfd, fd) < 0)
+				return -1;
+			continue;
+		default:
+			return -1;
+		}
+		if (f < 0)
+			return -1;
+		if (f != fd) {
+			if (dup2(f, fd) < 0)
+				return -1;
+			close(f);
+		}
+	}
+	return 0;
+}
+
+
+/*
  * Copy a file descriptor, like the F_DUPFD option of fcntl.  Returns -1
  * if the source file descriptor is closed, EMPTY if there are no unused
  * file descriptors left.

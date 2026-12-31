@@ -294,7 +294,7 @@ disk in later, or to change it:
 	mount -o ro /dev/fd1 /usr
 
 It is mounted read only, so nothing is lost if it is taken out, but programs on it
-can't start or go on without it. In 256K, vi, basic and tar don't fit.
+can't start or go on without it. In 256K, vi and basic don't fit.
 
 The programs on both disks have the tags :pdisk and :ndisk in elkscmd/Applications
 and ExtApplications. vi and basic are not compressed, they start faster like that.
@@ -335,10 +335,15 @@ reason, and a program that asks for the maximum heap gets what is available.
 
 Even so, in 256K:
 
-	- edit and fsck don't fit
+	- edit takes files up to about 12K
+	- fsck checks floppies, a hard disk was not tried
 	- mgdemo doesn't fit while someone is logged in on both consoles
-	- pipes work between small programs (cat, grep, more, date) but not
-	  always with ls: "ls /bin | grep m" can run out of memory
+	- pipes of two programs work ("ls /bin | grep m"), but not with sort,
+	  and longer ones can run out of memory
+
+The shell starts most programs without a copy of itself (vfork), as there is
+no memory for that beside a larger program. It still needs one for scripts,
+( ), background commands, here documents and V=x before a command.
 
 On a 512K machine all of these work. It can also use more buffers, which
 makes the floppy faster. In /bootopts, for example:

@@ -32,8 +32,9 @@ OBJS += bltin/echo.o
 OBJS += bltin/expr.o bltin/regexp.o bltin/operators.o
 
 ifdef CONFIG_HW_MINDSET
-# every fork copies the heap, keep it small for 256K systems
-LDFLAGS += -maout-heap=8192 -maout-stack=2304
+# every fork copies the heap, keep it small for 256K systems: with this size,
+# ls still fits beside a script and its subshell
+LDFLAGS += -maout-heap=7424 -maout-stack=2304
 else
 LDFLAGS += -maout-heap=12288 -maout-stack=2304
 endif

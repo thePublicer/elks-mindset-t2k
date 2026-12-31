@@ -70,6 +70,9 @@ static char sccsid[] = "@(#)exec.c	5.2 (Berkeley) 3/13/91";
 #include <errno.h>
 #include <limits.h>
 #include <unistd.h>
+#include <stdlib.h>
+#include <sys/wait.h>
+#include "redir.h"
 
 
 #define CMDTABLESIZE 31		/* should be prime */
@@ -136,6 +139,69 @@ shellexec(argv, envp, path, index)
 		}
 	}
 	error2(argv[0], errmsg(e, E_EXEC));
+}
+
+
+/*
+ * Start a program without copying the shell, which would need memory for a
+ * second copy of its data until the program is loaded.  Returns the pid, or 0
+ * if the program couldn't be started this way: use forkshell and shellexec
+ * then, which also run scripts and print the errors.
+ * In a pipeline, in is the pipe to read from or -1, and pip the one to write
+ * to or NULL.  The file names in redir must have been expanded.
+ * The child shares our memory until the exec, so it must not change anything.
+ */
+
+int
+vforkexec(argv, envp, path, index, in, pip, redir)
+	char **argv, **envp;
+	char *path;
+	int in;
+	int *pip;
+	union node *redir;
+	{
+	static volatile char failed;
+	char *cmdname;
+	int pid;
+
+	cmdname = argv[0];
+	if (strchr(cmdname, '/') == NULL) {
+		do {
+			if ((cmdname = padvance(&path, argv[0])) == NULL)
+				return 0;
+		} while (--index >= 0);
+		if (pathopt != NULL)
+			return 0;
+	}
+	failed = 0;
+	pid = vfork();
+	if (pid == 0) {
+		if (in > 0) {
+			dup2(in, 0);
+			close(in);
+		}
+		if (pip) {
+			close(pip[0]);
+			if (pip[1] != 1) {
+				dup2(pip[1], 1);
+				close(pip[1]);
+			}
+		}
+		closescriptfds();
+		closeredirfds();
+		if (vforkredir(redir) == 0)
+			execve(cmdname, argv, envp);
+		failed = 1;
+		_exit(127);
+	}
+	if (pid < 0)
+		return 0;
+	if (failed) {
+		while ((int)waitpid(pid, (int *)NULL, 0) == -1 && errno == EINTR)
+			;
+		return 0;
+	}
+	return pid;
 }
 
 

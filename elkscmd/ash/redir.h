@@ -45,12 +45,16 @@ union node;
 void redirect(union node *, int);
 void popredir(void);
 void clearredir(void);
+void closeredirfds(void);
+int vforkredir(union node *);
 int copyfd(int, int);
 int fd0_redirected_p(void);
 #else
 void redirect();
 void popredir();
 void clearredir();
+void closeredirfds();
+int vforkredir();
 int copyfd();
 int fd0_redirected_p();
 #endif

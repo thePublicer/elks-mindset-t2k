@@ -436,6 +436,92 @@ expredir(n)
 
 
 
+#if !JOBS
+/*
+ * Check whether expanding an argument leaves the shell as it is.
+ */
+
+STATIC int
+plainarg(arg)
+	union node *arg;
+	{
+	register char *p;
+
+	for (p = arg->narg.text ; *p ; p++)
+		if (*p == CTLVAR || *p == CTLBACKQ || *p == (CTLBACKQ|CTLQUOTE))
+			return 0;
+	return 1;
+}
+
+
+/*
+ * Start a program of a pipeline without copying the shell.  This expands the
+ * arguments in the shell itself, so only those are taken that can't change it.
+ * Returns 0 if a fork is needed.
+ */
+
+STATIC int
+vforkpipe(jp, n, in, pip)
+	struct job *jp;
+	union node *n;
+	int *pip;
+	{
+	struct stackmark smark;
+	struct arglist arglist;
+	struct cmdentry entry;
+	register union node *argp;
+	struct strlist *sp;
+	char **argv;
+	char **envp;
+	int argc;
+	int pid;
+
+	if (n->type != NCMD || n->ncmd.backgnd
+	 || n->ncmd.args == NULL || strchr(n->ncmd.args->narg.text, '='))
+		return 0;
+	for (argp = n->ncmd.args ; argp ; argp = argp->narg.next)
+		if (! plainarg(argp))
+			return 0;
+	for (argp = n->ncmd.redirect ; argp ; argp = argp->nfile.next)
+		if (argp->type == NHERE || argp->type == NXHERE
+		 || (argp->type != NTOFD && argp->type != NFROMFD
+		  && ! plainarg(argp->nfile.fname)))
+			return 0;
+	pid = 0;
+	setstackmark(&smark);
+	arglist.lastp = &arglist.list;
+	for (argp = n->ncmd.args ; argp ; argp = argp->narg.next)
+		expandarg(argp, &arglist, 1);
+	*arglist.lastp = NULL;
+	argc = 0;
+	for (sp = arglist.list ; sp ; sp = sp->next)
+		argc++;
+	if (argc > 0 && !xflag) {
+		argv = stalloc(sizeof (char *) * (argc + 1));
+		argc = 0;
+		for (sp = arglist.list ; sp ; sp = sp->next)
+			argv[argc++] = sp->text;
+		argv[argc] = NULL;
+		find_command(argv[0], &entry, 0);
+		if (entry.cmdtype == CMDNORMAL) {
+			expredir(n->ncmd.redirect);
+			envp = environment();
+			INTOFF;
+			pid = vforkexec(argv, envp, pathval(), entry.u.index, in, pip,
+				n->ncmd.redirect);
+			if (pid)
+				forkparent(jp, n, FORK_FG, pid);
+			else
+				INTON;
+		}
+	}
+	popstackmark(&smark);
+	return pid;
+}
+#endif
+
+
+
 /*
  * Evaluate a pipeline.  All the processes in the pipeline are children
  * of the process creating the pipeline.  (This differs from some versions
@@ -469,6 +555,12 @@ evalpipe(n)
 				error("Pipe call failed");
 			}
 		}
+#if !JOBS
+		if (n->npipe.backgnd == 0
+		 && vforkpipe(jp, lp->n, prevfd, lp->next ? pip : (int *)NULL))
+			;
+		else
+#endif
 		if (forkshell(jp, lp->n, n->npipe.backgnd) == 0) {
 			INTON;
 			if (prevfd > 0) {
@@ -491,13 +583,11 @@ evalpipe(n)
 		prevfd = pip[0];
 		close(pip[1]);
 	}
-	INTON;
 	if (n->npipe.backgnd == 0) {
-		INTOFF;
 		exitstatus = waitforjob(jp);
 		TRACE(("evalpipe:  job done exit status %d\n", exitstatus));
-		INTON;
 	}
+	INTON;
 }
 
 
@@ -678,6 +768,32 @@ evalcommand(cmd, flags, backcmd)
 			if (pipe(pip) < 0)
 				error("Pipe call failed");
 		}
+#if !JOBS
+		if (mode != FORK_BG && cmdentry.cmdtype == CMDNORMAL
+		 && varlist.list == NULL) {
+			int pid;
+
+			envp = environment();
+			INTOFF;
+			pid = vforkexec(argv, envp, pathval(), cmdentry.u.index,
+				-1, mode == FORK_NOJOB ? pip : (int *)NULL,
+				cmd->ncmd.redirect);
+			if (pid && mode == FORK_NOJOB) {
+				forkparent(jp, cmd, mode, pid);
+				goto parent;
+			}
+			if (pid) {
+				/* a ^C may have come while the program was loaded:
+				 * keep it off until waitforjob has dealt with it */
+				INTOFF;
+				forkparent(jp, cmd, mode, pid);
+				exitstatus = waitforjob(jp);
+				INTON;
+				goto out;
+			}
+			INTON;
+		}
+#endif
 		if (forkshell(jp, cmd, mode) != 0)
 			goto parent;	/* at end of routine */
 		if (flags & EV_BACKCMD) {

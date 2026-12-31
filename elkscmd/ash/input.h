@@ -60,6 +60,7 @@ void setinputstring(char *, int);
 void popfile(void);
 void popallfiles(void);
 void closescript(void);
+void closescriptfds(void);
 #else
 char *pfgets();
 int pgetc();
@@ -72,6 +73,7 @@ void setinputstring();
 void popfile();
 void popallfiles();
 void closescript();
+void closescriptfds();
 #endif
 
 #define pgetc_macro()	(--parsenleft >= 0? *parsenextc++ : preadbuffer())

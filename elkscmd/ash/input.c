@@ -439,6 +439,20 @@ popallfiles() {
 
 
 /*
+ * Same as closescript, but for the child of a vfork: changes no memory.
+ */
+
+void
+closescriptfds() {
+	register struct parsefile *pf;
+
+	for (pf = parsefile ; pf ; pf = pf->prev)
+		if (pf->fd > 0)
+			close(pf->fd);
+}
+
+
+/*
  * Close the file(s) that the shell is reading commands from.  Called
  * after a fork is done.
  */

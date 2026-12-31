@@ -82,12 +82,14 @@ void setjobctl(int);
 void showjobs(int);
 struct job *makejob(union node *, int);
 int forkshell(struct job *, union node *, int);
+void forkparent(struct job *, union node *, int, int);
 int waitforjob(struct job *);
 #else
 void setjobctl();
 void showjobs();
 struct job *makejob();
 int forkshell();
+void forkparent();
 int waitforjob();
 #endif
 

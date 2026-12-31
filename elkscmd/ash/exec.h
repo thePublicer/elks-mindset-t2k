@@ -56,6 +56,8 @@ extern char *pathopt;		/* set by padvance */
 
 #ifdef __STDC__
 void shellexec(char **, char **, char *, int);
+union node;
+int vforkexec(char **, char **, char *, int, int, int *, union node *);
 char *padvance(char **, char *);
 void find_command(char *, struct cmdentry *, int);
 int find_builtin(char *);
@@ -65,6 +67,7 @@ void defun(char *, union node *);
 void unsetfunc(char *);
 #else
 void shellexec();
+int vforkexec();
 char *padvance();
 void find_command();
 int find_builtin();

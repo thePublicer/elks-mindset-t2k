@@ -589,6 +589,21 @@ forkshell(jp, n, mode)
 		}
 		return pid;
 	}
+	forkparent(jp, n, mode, pid);
+	return pid;
+}
+
+
+/*
+ * The parent's part of forkshell: adds the new process to the job.
+ * Called with interrupts off, turns them on.
+ */
+
+void
+forkparent(jp, n, mode, pid)
+	register union node *n;
+	register struct job *jp;
+	{
 #if JOBS
 	if (rootshell && mode != FORK_NOJOB && jflag) {
 		int pgrp;
@@ -611,7 +626,6 @@ forkshell(jp, n, mode)
 	}
 	INTON;
 	TRACE(("In parent shell:  child = %d\n", pid));
-	return pid;
 }
 
 
